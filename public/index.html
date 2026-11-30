@@ -416,6 +416,34 @@ details.menu > summary::-webkit-details-marker{display:none}
 .photo-drop b{font-size:15px;color:var(--ink)}
 .photo-drop span{font-size:13px;color:var(--ink-3)}
 .photo-drop.has{padding:14px 16px;flex-direction:row;gap:10px}
+.doc-paper.prop .dp-cols,.doc-paper.prop .dp-items,.doc-paper.prop .dp-tot,.doc-paper.prop .hidnote{display:none}
+.pp-switch{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 40px 0;flex-wrap:wrap}
+.pp-ed{display:flex;flex-direction:column;gap:14px;padding:0 40px 18px}
+.pp-ed .pp-switch{padding:10px 0 0}
+.pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pp-sec{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.pp-sec-h{background:#1a1a1a;padding:4px 8px}
+.pp-title{width:100%;border:0;background:transparent;color:#fff;font-weight:700;font-size:14px;padding:6px 4px;outline:0}
+.pp-title::placeholder{color:#9aa3b2}
+.pp-line{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:8px;align-items:start;padding:6px 8px;border-bottom:1px solid var(--line)}
+.pp-add{padding:8px 10px}
+.pp-ed > .pp-add{padding:0}
+.pp-total{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#1a1a1a;color:#fff;border-radius:8px;padding:10px 14px;font-weight:700}
+.pp-total .in{max-width:180px;text-align:right;font-weight:700;color:#141414;background:#fff}
+@media(max-width:700px){.pp-ed{padding:0 20px 16px}.pp-switch{padding:10px 20px 0}.pp-grid{grid-template-columns:1fr}}
+.ppv{font-family:Arial,Helvetica,sans-serif;color:#141414;font-size:12px}
+.ppv-logo{width:120px;display:block}
+.ppv-rule{border:0;border-top:1.5px solid #141414;margin:8px 0 22px}
+.paper h2.ppv-title{font-size:22px;font-weight:800;letter-spacing:0;color:#141414;text-align:left;margin:0 0 16px}
+.ppv-meta{display:grid;grid-template-columns:1.3fr 1.1fr .9fr;gap:14px;margin-bottom:16px}
+.ppv-meta b,.ppv-meta span{display:block;line-height:1.5}
+.ppv-p{margin:0 0 10px;line-height:1.5}
+.ppv-sec{margin-bottom:10px}
+.ppv-h{background:#1a1a1a;color:#fff;font-weight:700;padding:6px 10px}
+.ppv-r{padding:6px 10px;border-bottom:1px solid #c8c8c8}
+.ppv-total{display:flex;justify-content:space-between;background:#1a1a1a;color:#fff;font-weight:800;font-size:15px;padding:10px 12px;margin:16px 0 18px}
+.ppv-sign{margin-top:22px;line-height:1.5}.ppv-sign b,.ppv-sign span{display:block}
+@media(max-width:560px){.ppv-meta{grid-template-columns:1fr}}
 .dp-items{display:flex;flex-direction:column}
 .dp-desc{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0}
 .dp-desc.mic > input{padding-right:38px}
@@ -1128,7 +1156,8 @@ function docCols(d, coll){
   return { qty: !(d.hideQty ?? dflt), price: !(d.hidePrice ?? dflt), amount: !(d.hideAmount ?? dflt) };
 }
 function docTotals(d){
-  const base = (d.items||[]).reduce((a,x)=>a+N(x.qty||1)*N(x.rate),0);
+  const lines = (d.items||[]).reduce((a,x)=>a+N(x.qty||1)*N(x.rate),0);
+  const base = d.format==='proposal' && N(d.lump) ? N(d.lump) : lines;
   // optional profit markup (e.g. 15%) applied to the whole total; item prices are never shown on estimates
   const disc = d.showDisc ? Math.min(base, d.discType==='%' ? base*N(d.discount)/100 : N(d.discount)) : 0;
   const net = base - disc;
@@ -1940,7 +1969,7 @@ function quickClientModal(docColl, docId){
 function convertEstimate(e, quiet){
   // copy every line; fold only the markup into each price, keep the discount as its own line (like Wave)
   const t = docTotals(e); const f = e.useMarkup ? 1 + N(e.markup)/100 : 1;
-  const items = (e.items||[]).filter(r=>(r.desc||'').trim()||N(r.rate)).map(r=>({area:r.area||'', desc:r.desc||'', qty:r.qty||1, rate: Math.round(N(r.rate)*f*100)/100}));
+  const items = e.format==='proposal' && N(e.lump) ? [{area:'', desc:`${e.summary||'Project'} — as per estimate ${e.number}`, qty:1, rate:N(e.lump)}] : (e.items||[]).filter(r=>(r.desc||'').trim()||N(r.rate)).map(r=>({area:r.area||'', desc:r.desc||'', qty:r.qty||1, rate: Math.round(N(r.rate)*f*100)/100}));
   const diff = Math.round((t.base*f - items.reduce((a,r)=>a+N(r.qty||1)*N(r.rate),0))*100)/100;
   if (diff && items.length){ const last = items[items.length-1]; last.rate = Math.round((N(last.rate) + diff/N(last.qty||1))*100)/100; }
   return newDoc('invoices', {clientId:e.clientId, projectId:e.projectId, property:e.property, summary:e.summary||'', items, taxRate:e.taxRate, showTax:e.showTax||'', fromEstimate:e.id, plan:(e.plan||[]).map(({label,when,kind,value,date})=>({label,when,kind,value,date:date||''})), showDisc:e.showDisc||'', discType:e.discType||'$', discLabel:e.discLabel||'', discount: e.showDisc ? (e.discType==='%' ? e.discount : Math.round(N(e.discount)*f*100)/100) : '', showPrices:'', hideQty:docCols(e,'estimates').qty?'':'1', hidePrice:docCols(e,'estimates').price?'':'1', hideAmount:docCols(e,'estimates').amount?'':'1', notes:S.settings.invTerms}, true, quiet).then(inv => {
@@ -2190,6 +2219,10 @@ async function act(name, el){
     case 'close': return closeDrawer();
     case 'new-project': return newProject(el.dataset.month);
     case 'new-est': return newDoc('estimates');
+    case 'est-proposal': return newDoc('estimates', newProposalBase());
+    case 'fmt-toggle': { if (o.format==='proposal'){ o.format = ''; } else { const t0 = docTotals(o).total; o.format = 'proposal'; if (!N(o.lump) && t0) o.lump = t0; o.ptitle = o.ptitle || 'ESTIMATE'; o.useMarkup = ''; o.showDisc = ''; o.discount = ''; o.taxRate = 0; o.showArea = '1'; } persist(coll, o); renderDocNow(); return; }
+    case 'pp-line': { const a = el.dataset.area; let at = -1; (o.items||[]).forEach((r,i)=>{ if (((r.area||'').trim()||'Scope of Work')===a) at = i; }); (o.items ||= []).splice(at+1, 0, {area:a, desc:'', qty:1, rate:''}); persist(coll, o); renderDocNow(`.pp-ed [data-list="items"][data-i="${at+1}"]`); return; }
+    case 'pp-sec': { let n = 'New section', k = 2; while ((o.items||[]).some(r=>(r.area||'')===n)) n = 'New section ' + k++; (o.items ||= []).push({area:n, desc:'', qty:1, rate:''}); persist(coll, o); renderDocNow(); setTimeout(()=>{ const t = [...document.querySelectorAll('.pp-title')].pop(); t?.focus(); t?.select(); }, 60); return; }
     case 'est-photos': { await newDoc('estimates'); if (S.doc){ S.doc.photoMode = true; renderDocNow(); } return; }
     case 'new-inv': return newDoc('invoices');
     case 'new-client': { const c={id:uid('c'),name:'New client',contactFirst:'',contactLast:'',email:'',phone:'',mobile:'',company:'',website:'',account:'',address:'',address2:'',city:'',state:'FL',zip:'',shipSame:'',notes:'',createdAt:new Date().toISOString()}; persist('clients',c,true); openDrawer('clients',c.id); setTimeout(()=>$('.title-in')?.select(),250); return; }
@@ -2471,6 +2504,179 @@ function projNotesBox(d, coll){
     ${items.length ? `<div class="pn-list">${items.map(x=>`<div class="pn-row ${ck[x.k]?'done':''}"><label><input type="checkbox" data-act="pn-check" data-key="${esc(x.k)}" ${ck[x.k]?'checked':''}><span><small>${x.kind}${x.status?' · '+esc(tr(x.status)):''}</small>${esc(x.t)}</span></label><button type="button" class="btn sm" data-act="pn-add" data-key="${esc(x.k)}">${I.plus} Add as line</button></div>`).join('')}</div>` : ''}
   </section>`;
 }
+/* ---------- Proposal format: letter + sections of work + one total, like the HOA proposals ---------- */
+function propSections(d){
+  const out = []; const idx = {};
+  (d.items||[]).forEach((r,i) => { const a = (r.area||'').trim() || 'Scope of Work'; if (!(a in idx)){ idx[a] = out.length; out.push({area:a, rows:[]}); } out[idx[a]].rows.push({i, r}); });
+  return out;
+}
+function proposalEditor(d){
+  if (d.format!=='proposal') return `<div class="pp-switch"><button type="button" class="linkbtn" data-act="fmt-toggle">Use the proposal format (letter, sections and one total)</button></div>`;
+  const secs = propSections(d);
+  return `<div class="pp-ed">
+    <div class="pp-switch"><span class="ai-badge">Proposal format</span><button type="button" class="linkbtn muted-l" data-act="fmt-toggle">Back to the standard estimate</button></div>
+    <div class="pp-grid">
+      <label class="f"><span>Document title</span><input class="in plain" data-k="ptitle" placeholder="ESTIMATE" value="${esc(d.ptitle||'')}"></label>
+      <label class="f"><span>Project name</span><input class="in plain" data-k="summary" placeholder="E.g. Flooring & Interior Renovation" value="${esc(d.summary||'')}"></label>
+    </div>
+    <label class="f"><span>Letter to the client (starts with "Dear ${esc(clientName(d.clientId)||'client')},")</span><textarea class="in plain" data-k="intro" rows="3" placeholder="Please find our proposal for…">${esc(d.intro||'')}</textarea></label>
+    ${secs.map(sec=>`<div class="pp-sec">
+      <div class="pp-sec-h"><input class="pp-title" data-psec="${esc(sec.area)}" value="${esc(sec.area)}" aria-label="Section title" placeholder="Section title"></div>
+      ${sec.rows.map(({i,r})=>`<div class="pp-line"><span class="dp-desc ${AI.dict?'mic':''}"><input class="in plain" data-list="items" data-i="${i}" data-k="desc" placeholder="Describe this part of the work" value="${esc(r.desc||'')}" autocomplete="off">${AI.dict?`<button type="button" class="item-mic ${AI.itemMic===i?'on':''}" data-act="item-mic" data-i="${i}" aria-label="Dictate this line" title="Dictate this line (Spanish or English)">${I.mic}</button>`:''}${AI.itemMic===i||AI.itemBusy===i?`<small class="item-st">${AI.itemBusy===i?'Writing it in English…':'Listening… tap the mic to finish'}</small>`:''}</span><button class="icon-btn" data-act="row-del" data-list="items" data-i="${i}" aria-label="Remove line">${I.trash}</button></div>`).join('')}
+      <div class="pp-add"><button type="button" class="linkbtn" data-act="pp-line" data-area="${esc(sec.area)}">${I.plus} Add line</button></div>
+    </div>`).join('')}
+    <div class="pp-add"><button type="button" class="linkbtn" data-act="pp-sec">${I.plus} Add section</button></div>
+    <div class="pp-total"><span>TOTAL PROJECT COST (USD)</span><input class="in plain n" data-k="lump" inputmode="decimal" placeholder="0.00" value="${esc(d.lump??'')}"></div>
+  </div>`;
+}
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.dataset || el.dataset.psec == null || !S.doc?.draft) return;
+  const d = S.doc.draft, old = el.dataset.psec, nv = el.value;
+  (d.items||[]).forEach(r => { if (((r.area||'').trim() || 'Scope of Work') === old) r.area = nv; });
+  el.dataset.psec = nv.trim() || 'Scope of Work'; const b = el.closest('.pp-sec')?.querySelector('[data-act="pp-line"]'); if (b) b.dataset.area = el.dataset.psec;
+  S.doc.dirty = true; draftTouch();
+});
+function newProposalBase(extra={}){ return {format:'proposal', ptitle:'ESTIMATE', intro:'', lump:'', notes:'', noContract:'1', showArea:'1', items:[{area:'Project Scope', desc:'', qty:1, rate:''}], ...extra}; }
+function proposalPaper(d){
+  const st = S.settings, cl = S.clients[d.clientId] || {}, t = docTotals(d);
+  const to = [cl.name, cl.company && cl.company!==cl.name ? cl.company : '', cl.address, cl.address2, addrL3(cl)].filter(Boolean);
+  const secs = propSections(d).map(s=>({area:s.area, rows:s.rows.map(x=>(x.r.desc||'').trim()).filter(Boolean)})).filter(s=>s.rows.length);
+  const pr = planRows(d);
+  return `<div class="ppv"><img src="data:image/jpeg;base64,${LOGO_PDF}" alt="${esc(st.tradeName||'')}" class="ppv-logo"><hr class="ppv-rule">
+    <h2 class="ppv-title">${esc((d.ptitle||'ESTIMATE').toUpperCase())}</h2>
+    <div class="ppv-meta"><div><b>Prepared for</b>${to.map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Project</b>${[d.summary, d.property].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Date</b><span>${fdateEn(d.date)}</span><b>Prepared by</b><span>${esc(st.ownerName||'')}</span></div></div>
+    ${(d.intro||'').trim() ? `<p class="ppv-p">Dear ${esc(cl.name||'client')},</p><p class="ppv-p">${esc(d.intro.trim())}</p>` : ''}
+    ${secs.map(s=>`<div class="ppv-sec"><div class="ppv-h">${esc(s.area)}</div>${s.rows.map(x=>`<div class="ppv-r">${esc(x)}</div>`).join('')}</div>`).join('')}
+    <div class="ppv-total"><span>TOTAL PROJECT COST (USD)</span><span>${money(t.total)}</span></div>
+    ${pr.rows.length ? `<div class="ppv-sec"><div class="ppv-h">Payment Schedule</div>${pr.rows.map((r,i)=>`<div class="ppv-r" style="display:flex;justify-content:space-between;gap:12px"><span>${esc(r.label||'Payment '+(i+1))}${r.whenText?' — '+esc(r.whenText):''}</span><b>${money(r.amount)}</b></div>`).join('')}</div>` : ''}
+    ${(d.notes||'').trim() ? `<p class="ppv-p" style="white-space:pre-wrap">${esc(d.notes.trim())}</p>` : ''}
+    <p class="ppv-p">Thank you for the opportunity to work with you.</p>
+    <p class="ppv-sign"><b>${esc(st.ownerName||'')}</b>${[st.tradeName, st.phone, st.email].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</p>
+    ${contractText(d) ? `<div class="ppv-sec"><div class="ppv-h">Agreement</div><div class="ppv-r" style="white-space:pre-wrap">${esc(contractText(d))}</div></div>` : ''}
+  </div>`;
+}
+function makeProposalPDF(d){
+  const { jsPDF } = window.jspdf; const st = S.settings, cl = S.clients[d.clientId] || {}, t = docTotals(d);
+  const pdf = new jsPDF({unit:'pt', format:'letter', compress:true});
+  const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 50, CW = W - 2*M, BOT = H - 62;
+  const INK = [20,20,20], BAR = [26,26,26];
+  let y;
+  const header = () => { pdf.addImage(LOGO_PDF, 'JPEG', M, 30, 94, 62); pdf.setDrawColor(...INK); pdf.setLineWidth(1); pdf.line(M, 100, W-M, 100); };
+  const newPage = () => { pdf.addPage(); header(); y = 124; };
+  const need = h => { if (y + h > BOT) newPage(); };
+  const norm = (size=8.5) => { pdf.setFont('helvetica','normal'); pdf.setFontSize(size); pdf.setTextColor(...INK); };
+  const bold = (size=8.5) => { pdf.setFont('helvetica','bold'); pdf.setFontSize(size); pdf.setTextColor(...INK); };
+  header();
+  bold(17); pdf.text((d.ptitle||'ESTIMATE').toUpperCase(), M, 134);
+  const cols = [M, M+194, M+360], widths = [180, 150, CW-360];
+  const to = [cl.name, cl.company && cl.company!==cl.name ? cl.company : '', cl.address, cl.address2, addrL3(cl)].filter(Boolean);
+  const col = (ci, blocks) => { let yy = 162; blocks.forEach(([label, lines]) => { bold(8.5); pdf.text(label, cols[ci], yy); yy += 12.5; norm(8.5); lines.forEach(l => pdf.splitTextToSize(String(l), widths[ci]).forEach(w => { pdf.text(w, cols[ci], yy); yy += 12.5; })); }); return yy; };
+  y = Math.max(col(0, [['Prepared for', to.length?to:['—']]]), col(1, [['Project', [d.summary, d.property].filter(Boolean).length ? [d.summary, d.property].filter(Boolean) : ['—']]]), col(2, [['Date', [fdateEn(d.date)]], ['Prepared by', [st.ownerName||'']]])) + 12;
+  if ((d.intro||'').trim()){
+    norm(8.5); pdf.text(`Dear ${cl.name||'client'},`, M, y); y += 15;
+    pdf.splitTextToSize(d.intro.trim(), CW).forEach(l => { need(13); pdf.text(l, M, y); y += 12.5; }); y += 10;
+  }
+  const rowsOf = txt => { norm(8.5); return pdf.splitTextToSize(String(txt), CW-16); };
+  const section = (title, rows, draw) => {
+    const hs = rows.map(r => (r.lines || rowsOf(r)).length * 11.5 + 7.5); const total = 20 + hs.reduce((a,b)=>a+b,0) + 8;
+    if (y + total > BOT && total < BOT - 124) newPage(); else need(20 + (hs[0]||0));
+    pdf.setFillColor(...BAR); pdf.rect(M, y, CW, 18, 'F'); pdf.setFont('helvetica','bold'); pdf.setFontSize(9); pdf.setTextColor(255,255,255); pdf.text(title, M+8, y+12.2); y += 18;
+    rows.forEach((r,i) => { const lines = r.lines || rowsOf(r); const h = hs[i]; need(h); norm(8.5); lines.forEach((l,k)=>pdf.text(l, M+8, y+12.5+k*11.5)); if (draw) draw(r, y); y += h; pdf.setDrawColor(200,200,200); pdf.setLineWidth(.5); pdf.line(M, y, W-M, y); });
+    y += 8;
+  };
+  propSections(d).map(s=>({area:s.area, rows:s.rows.map(x=>(x.r.desc||'').trim()).filter(Boolean)})).filter(s=>s.rows.length).forEach(s => section(s.area, s.rows));
+  y += 6; need(34); pdf.setFillColor(...BAR); pdf.rect(M, y, CW, 28, 'F'); pdf.setFont('helvetica','bold'); pdf.setFontSize(11.5); pdf.setTextColor(255,255,255);
+  pdf.text('TOTAL PROJECT COST (USD)', M+10, y+18.5); pdf.text(money(t.total), W-M-10, y+18.5, {align:'right'}); y += 28 + 14;
+  const pr = planRows(d);
+  if (pr.rows.length) section('Payment Schedule', pr.rows.map((r,i)=>({lines: rowsOf(`${r.label||'Payment '+(i+1)}${r.whenText?' — '+r.whenText:''}`).map(l=>l), amt: money(r.amount)})), (r, yy) => { bold(8.5); pdf.text(r.amt, W-M-8, yy+12.5, {align:'right'}); });
+  if ((d.notes||'').trim()){ norm(8.5); pdf.splitTextToSize(d.notes.trim(), CW).forEach(l => { need(13); pdf.text(l, M, y+6); y += 12.5; }); y += 10; }
+  need(96); y += 10; norm(8.5); pdf.text('Thank you for the opportunity to work with you.', M, y); y += 34;
+  bold(8.5); pdf.text(st.ownerName||'', M, y); norm(8.5); [st.tradeName, st.phone, st.email].filter(Boolean).forEach((l,i)=>pdf.text(l, M, y+12.5*(i+1))); y += 12.5*4 + 10;
+  const ct = contractText(d), notices = legalNotices(d);
+  if (ct || notices.length){
+    newPage();
+    if (ct) section('Agreement', [{lines: pdf.splitTextToSize(ct, CW-16)}]);
+    notices.forEach(n => { bold(10); const lines = pdf.splitTextToSize(n.text, CW); need(40); pdf.text(n.title, M, y+10); y += 26; lines.forEach(l => { need(15); pdf.text(l, M, y); y += 13.5; }); y += 10; });
+    y += 14; need(96);
+    if (d.sign?.name){ if (d.sign.image){ try { pdf.addImage(d.sign.image, 'PNG', M, y-6, 150, 50); } catch(_){} } y += 52; pdf.setDrawColor(...INK); pdf.setLineWidth(.6); pdf.line(M, y, M+230, y); y += 13; bold(10); pdf.text(String(d.sign.name), M, y); norm(9); pdf.text(`Signed electronically on ${fdateEn(String(d.sign.at||'').slice(0,10))}${d.sign.ip?' · IP '+d.sign.ip:''}`, M, y+12); }
+    else { y += 34; pdf.setDrawColor(...INK); pdf.setLineWidth(.6); pdf.line(M, y, M+230, y); pdf.line(M+270, y, M+400, y); y += 13; norm(9); pdf.text('Client signature', M, y); pdf.text('Date', M+270, y); }
+  }
+  const pages = pdf.getNumberOfPages(); const foot = [st.tradeName, st.ownerName, st.phone, st.email].filter(Boolean).join('  |  ');
+  for (let i=1;i<=pages;i++){ pdf.setPage(i); pdf.setFont('helvetica','normal'); pdf.setFontSize(7.5); pdf.setTextColor(110,110,110); pdf.text(foot, M, H-36); pdf.text(`Page ${i}`, W-M, H-36, {align:'right'}); }
+  const safe = x => String(x||'').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_');
+  const name = `Estimate_${safe(cl.name || d.property || d.number)}.pdf`; const dataUri = pdf.output('datauristring');
+  return { name, blob: pdf.output('blob'), base64: dataUri.slice(dataUri.indexOf(',')+1) };
+}
+
+/* ---------- Estimate from a PDF: read an existing proposal (sections, lines, total) and open it for editing ---------- */
+async function readPdfLines(blob){
+  const lib = await loadPdfJs(); const pdf = await lib.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise; const out = [];
+  for (let i=1; i<=Math.min(pdf.numPages, 15); i++){
+    const pg = await pdf.getPage(i); const H = pg.getViewport({scale:1}).height; try { await pg.getOperatorList(); } catch(_){}
+    const tc = await pg.getTextContent(); const rows = [];
+    tc.items.forEach(it => { const str = it.str; if (!str || !str.trim()) return; const x = it.transform[4], y = H - it.transform[5], size = Math.abs(it.transform[3]) || Math.abs(it.transform[0]);
+      let font = ''; try { font = pg.commonObjs.get(it.fontName)?.name || ''; } catch(_){} if (!font) font = tc.styles?.[it.fontName]?.fontFamily || it.fontName || '';
+      let row = rows.find(r => Math.abs(r.y - y) < 2.5); if (!row){ row = {page:i, y, parts:[]}; rows.push(row); } row.parts.push({x, w: it.width||0, str, size, font}); });
+    rows.sort((a,b)=>a.y-b.y).forEach(r => { r.parts.sort((a,b)=>a.x-b.x); r.x = r.parts[0].x; r.size = Math.max(...r.parts.map(p=>p.size)); r.font = r.parts[0].font;
+      r.text = r.parts.reduce((acc,p,k)=> acc + (k && p.x - (r.parts[k-1].x + r.parts[k-1].w) > 1.5 ? ' ' : '') + p.str, '').replace(/\s+/g,' ').trim(); r.pageH = H; if (r.text) out.push(r); });
+  }
+  return out;
+}
+function pdfToProposal(rows){
+  const res = {ptitle:'', client:[], project:[], date:'', intro:'', sections:[], lump:'', ok:false};
+  const money1 = t => { const m = /\$\s?([\d,]+(?:\.\d{1,2})?)/.exec(t); return m ? parseFloat(m[1].replace(/,/g,'')) : null; };
+  let L = rows.filter(r => !(r.y > r.pageH - 60 && (/\bPage \d+/i.test(r.text) || /\|/.test(r.text))) && !/^Page \d+( of \d+)?$/i.test(r.text));
+  // body font = the one most lines use; anything else at body size is a heading
+  const cnt = {}; L.forEach(r => { cnt[r.font] = (cnt[r.font]||0) + r.text.length; }); const body = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+  const isBold = r => /bold|black|heavy|semibold/i.test(r.font) || (r.font !== body && !/italic|oblique/i.test(r.font));
+  const ti = L.findIndex(r => /total/i.test(r.text) && money1(r.text) != null);
+  const totals = L.filter(r => /total/i.test(r.text) && money1(r.text) != null);
+  if (totals.length){ const last = totals[totals.length-1]; res.lump = money1(last.text); }
+  const endIdx = totals.length ? L.indexOf(totals[totals.length-1]) : L.length;
+  const big = L.find(r => r.size >= 13 && r.page === 1); if (big) res.ptitle = big.text.toUpperCase();
+  const dear = L.findIndex(r => /^dear\b/i.test(r.text));
+  const head = L.findIndex(r => /prepared for|bill to|^client\b/i.test(r.text));
+  // header block in columns: "Prepared for | Project | Date"
+  if (head >= 0){
+    const hr = L[head]; const xs = hr.parts.filter(p=>/prepared for|project|date|bill to|client/i.test(p.str)).map(p=>p.x); const c2 = xs[1] ?? 1e9, c3 = xs[2] ?? 1e9;
+    const stop = dear >= 0 ? dear : Math.min(L.length, head + 8);
+    for (let k = head+1; k < stop; k++){ const r = L[k]; if (r.page !== hr.page) break;
+      r.parts.forEach(p => { const t = p.str.trim(); if (!t) return; const c = p.x >= c3 - 4 ? 2 : p.x >= c2 - 4 ? 1 : 0; (c===0?res.client:c===1?res.project:(res._c3 ||= [])).push({t, y:r.y}); }); }
+    const join = arr => { const o = []; arr.forEach(a => { const l = o[o.length-1]; if (l && Math.abs(l.y - a.y) < 2.5) l.t += ' ' + a.t; else o.push({...a}); }); return o.map(x=>x.t); };
+    res.client = join(res.client); res.project = join(res.project); const c3l = join(res._c3 || []); delete res._c3;
+    const dt = c3l.map(x => new Date(x)).find(x => !isNaN(x) && x.getFullYear() > 2000); if (dt) res.date = dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+  }
+  const start = dear >= 0 ? dear + 1 : head >= 0 ? head + 1 : (big ? L.indexOf(big) + 1 : 0);
+  let cur = null, introDone = dear < 0, intro = [], prev = null;
+  for (let k = start; k < endIdx; k++){ const r = L[k]; if (/^dear\b/i.test(r.text)) continue;
+    const heading = isBold(r) && r.size < 12 && r.text.length < 80 && !/\$\s?\d/.test(r.text);
+    if (heading){ cur = {area: r.text, rows: []}; res.sections.push(cur); introDone = true; prev = null; continue; }
+    if (!introDone){ intro.push(r.text); continue; }
+    if (!cur){ cur = {area:'Scope of Work', rows:[]}; res.sections.push(cur); }
+    const cont = prev && prev.page === r.page && (r.y - prev.y) < 14 && cur.rows.length;   // wrapped line of the same row
+    if (cont) cur.rows[cur.rows.length-1] += ' ' + r.text; else cur.rows.push(r.text);
+    prev = r;
+  }
+  res.intro = intro.join(' ').trim(); res.sections = res.sections.filter(s => s.rows.length);
+  res.ok = res.sections.length > 0 && res.sections.some(s => s.area !== 'Scope of Work');
+  return res;
+}
+async function importPdfEstimate(file){
+  if (!file) return; if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)){ toast('Choose a PDF file.'); return; }
+  toast('Reading the PDF…');
+  let r; try { r = pdfToProposal(await readPdfLines(file)); } catch(e){ toast('That PDF could not be read. If it is a scan, use "From photos" instead.'); return; }
+  if (!r.sections.length && !AI.sample){ toast('No text was found in that PDF. If it is a scan, it needs the AI turned on.'); return; }
+  // client: reuse the one on file, otherwise save the one written in the PDF
+  let clientId = ''; const nm = (r.client[0]||'').trim();
+  if (nm){ let c = list('clients').find(x => (x.name||'').toLowerCase() === nm.toLowerCase());
+    if (!c){ const rest = r.client.slice(1); const zipLine = rest.find(x => /\b[A-Z]{2}\s+\d{5}/.test(x)) || ''; const zm = /^(.*?),?\s*([A-Z]{2})\s+(\d{5})/.exec(zipLine) || []; const street = rest.find(x => /^\d+\s/.test(x)) || ''; const comp = rest.find(x => x !== street && x !== zipLine) || '';
+      c = {id:uid('c'), name:nm, contactFirst:'', contactLast:'', email:'', phone:'', mobile:'', company:comp, website:'', account:'', address:street, address2:'', city:(zm[1]||'').trim(), state:zm[2]||'FL', zip:zm[3]||'', shipSame:'', notes:'', createdAt:new Date().toISOString()}; persist('clients', c, true); }
+    clientId = c.id; }
+  const items = []; r.sections.forEach(s => s.rows.forEach(x => items.push({area:s.area, desc:x, qty:1, rate:''})));
+  const d = await newDoc('estimates', newProposalBase({clientId, ptitle: r.ptitle || 'ESTIMATE', intro: r.intro, lump: r.lump || '', summary: r.project[0] || '', property: r.project.slice(1).join(' ').trim(), items: items.length ? items : [{area:'Project Scope', desc:'', qty:1, rate:''}]}));
+  if (S.doc){ const meta = {name:file.name, type:'application/pdf', size:file.size, at:new Date().toISOString(), id:'mem'+Math.random().toString(36).slice(2), mem:1}; AI.blobs[meta.id] = file; S.doc.memFiles = [meta]; S.doc.pdfNote = r.ok ? `Read from ${file.name}: ${r.sections.length} sections, ${items.length} lines${r.lump?', total '+money(r.lump):''}. Check everything, set today's date and the payment plan, then save.` : `${file.name} does not use the proposal layout, so the lines were copied as they are. ${AI.sample ? 'Use the box above to have Kuadra organize it.' : 'Edit them below.'}`; renderDocNow(); }
+}
+document.addEventListener('change', e => { if (e.target.id === 'pdf-import'){ const f = e.target.files?.[0]; e.target.value = ''; importPdfEstimate(f); } });
 function aiBox(d, coll){
   if (AI.sample === null) return window.claude?.standalone && d && S.doc?.photoMode ? `<section class="aibox"><div class="ai-h"><span class="ai-badge">From photos</span></div><div class="note warn">Building an estimate from photos needs the AI, and it is not turned on in this Kuadra yet. It is a one-time setup: tap your email at the bottom of the menu (on a phone, the status dot at the top), go to <b>Connections</b> and paste your Anthropic API key. Until then you can fill in the estimate by hand below.</div></section>` : '';
   if (S.doc?.photoMode && coll==='estimates' && !(d.items||[]).some(r=>(r.desc||'').trim()) && !S.doc?.aiQ?.length){ const n = docFiles(d).length;
@@ -2820,7 +3026,7 @@ function docEdit(d, coll, isInv){
 
     ${projNotesBox(d, coll)}
     ${aiBox(d, coll)}
-    <section class="dp-card doc-paper">
+    <section class="dp-card doc-paper${d.format==='proposal'?' prop':''}">
       <header class="lh">
         <div class="lh-l">
           <img class="lh-logo" src="data:image/jpeg;base64,${LOGO_PDF}" alt="${esc(st.tradeName)}">
@@ -2847,6 +3053,8 @@ function docEdit(d, coll, isInv){
         </div>
       </div>
 
+      ${S.doc?.pdfNote ? `<div class="note ok" style="margin:0 22px 14px">${esc(S.doc.pdfNote)}</div>` : ''}
+      ${coll==='estimates' ? proposalEditor(d) : ''}
       <div class="dp-cols">
         <details class="menu"><summary class="editcols">Columns</summary><div class="menu-list" style="min-width:260px">
           <label class="chk"><input type="checkbox" data-act="toggle-area" ${showArea?'checked':''}> Show "Area" column</label>
@@ -3120,7 +3328,7 @@ function vDocs(kind){
   };
   return `
   <div class="head"><div><h1>${isInv?'Invoices':'Estimates'}</h1><p>${isInv?'Create, send and collect on your invoices.':'Quote jobs and convert them to invoices in one click.'}</p></div>
-    <div class="tools">${isInv?`${unpaidSent().length?`<button class="btn" data-act="reminders">Reminders <span class="cnt">${unpaidSent().length}</span></button>`:''}<button class="btn" data-act="quick-new">Quick service</button>`:`<button class="btn" data-go="productos">Products & services</button><button class="btn" data-act="est-photos">${I.camera} From photos</button>`}<button class="btn primary" data-act="${isInv?'new-inv':'new-est'}">${I.plus} ${isInv?'Create invoice':'Create estimate'}</button></div></div>
+    <div class="tools">${isInv?`${unpaidSent().length?`<button class="btn" data-act="reminders">Reminders <span class="cnt">${unpaidSent().length}</span></button>`:''}<button class="btn" data-act="quick-new">Quick service</button>`:`<button class="btn" data-act="est-photos">${I.camera} From photos</button><label class="btn">${I.clip} From PDF<input type="file" id="pdf-import" accept="application/pdf,.pdf" hidden></label><button class="btn" data-act="est-proposal">Proposal</button>`}<button class="btn primary" data-act="${isInv?'new-inv':'new-est'}">${I.plus} ${isInv?'Create invoice':'Create estimate'}</button></div></div>
   ${loading()? loadingBlock(isInv?'your invoices':'your estimates') : `
   <div class="grid g4">${tiles}</div>
   <section class="card">
@@ -3161,6 +3369,7 @@ function payLinks(inv){
 /* ---------- Client-facing documents (English, JC Home Services format) ---------- */
 function bizLine(){ const st=S.settings; return [st.tradeName, st.ownerName, st.phone, st.email, (st.license||'').trim() ? 'License '+st.license.trim() : ''].filter(Boolean).join(' | '); }
 function paperHTML(d, coll){
+  if (coll==='estimates' && d.format==='proposal') return proposalPaper(d);
   const isInv = coll==='invoices'; const st = S.settings; const t = docTotals(d); const cl = S.clients[d.clientId] || {};
   const head = `<div class="ph"><img src="data:image/jpeg;base64,${LOGO_PDF}" alt="JC Home Services" style="width:150px">
     <div><h2>${isInv?'INVOICE':'ESTIMATE'}</h2><div class="meta">${isInv?'Invoice # '+esc(d.number)+'<br>':''}${!isInv?'Estimate # '+esc(d.number)+'<br>':''}Date: ${fdateEn(d.date)}${isInv&&d.due?'<br>Due: '+fdateEn(d.due):''}${!isInv&&d.validUntil?'<br>Valid until: '+fdateEn(d.validUntil):''}${d.po?(isInv?'<br>P.O./S.O.: ':'<br>Reference: ')+esc(d.po):''}</div></div></div>
@@ -3198,6 +3407,7 @@ function paperHTML(d, coll){
   return head + body + close;
 }
 function makePDF(d, coll){
+  if (coll==='estimates' && d.format==='proposal') return makeProposalPDF(d);
   const { jsPDF } = window.jspdf; const isInv = coll==='invoices'; const st = S.settings; const t = docTotals(d); const cl = S.clients[d.clientId] || {};
   const pdf = new jsPDF({unit:'pt', format:'letter', compress:true});
   const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 50;
