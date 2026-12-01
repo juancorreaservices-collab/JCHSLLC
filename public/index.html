@@ -428,7 +428,7 @@ details.menu > summary::-webkit-details-marker{display:none}
 .photo-drop b{font-size:15px;color:var(--ink)}
 .photo-drop span{font-size:13px;color:var(--ink-3)}
 .photo-drop.has{padding:14px 16px;flex-direction:row;gap:10px}
-.doc-paper.prop .dp-cols,.doc-paper.prop .dp-items,.doc-paper.prop .dp-tot,.doc-paper.prop .hidnote{display:none}
+.doc-paper.prop .dp-cols,.doc-paper.prop .dp-items,.doc-paper.prop .hidnote{display:none}
 .pp-switch{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 40px 0;flex-wrap:wrap}
 .pp-ed{display:flex;flex-direction:column;gap:14px;padding:0 40px 18px}
 .pp-ed .pp-switch{padding:10px 0 0}
@@ -466,6 +466,7 @@ details.menu > summary::-webkit-details-marker{display:none}
 .ppv-h{background:#1a1a1a;color:#fff;font-weight:700;padding:6px 10px}
 .ppv-r{padding:6px 10px;border-bottom:1px solid #c8c8c8}
 .ppv-total{display:flex;justify-content:space-between;background:#1a1a1a;color:#fff;font-weight:800;font-size:15px;padding:10px 12px;margin:16px 0 18px}
+.ppv-brk{margin:8px 0}.ppv-brk div{display:flex;justify-content:space-between;padding:4px 12px}
 .ppv-sign{margin-top:22px;line-height:1.5}.ppv-sign b,.ppv-sign span{display:block}
 @media(max-width:560px){.ppv-meta{grid-template-columns:1fr}}
 .dp-items{display:flex;flex-direction:column}
@@ -2257,7 +2258,7 @@ async function act(name, el){
         plan:(o.plan||[]).filter(r=>r.kind!=='$').map(({label,when,kind,value})=>({label,when,kind,value})), createdAt:new Date().toISOString()};
       persist('templates', t, true); closeModal(); toast(`Template "${nm}" saved. Find it under New estimate.`); return; }
     case 'est-proposal': closeModal(); return newDoc('estimates', newProposalBase());
-    case 'fmt-toggle': { if (o.format==='proposal'){ o.format = ''; } else { const t0 = docTotals(o).total; o.format = 'proposal'; if (!N(o.lump) && t0) o.lump = t0; o.ptitle = o.ptitle || 'ESTIMATE'; o.useMarkup = ''; o.showDisc = ''; o.discount = ''; o.taxRate = 0; o.showArea = '1'; } persist(coll, o); renderDocNow(); return; }
+    case 'fmt-toggle': { if (o.format==='proposal'){ o.format = ''; } else { const priced = (o.items||[]).some(r=>N(r.rate)>0); o.format = 'proposal'; if (priced){ o.propPrices = '1'; } o.ptitle = o.ptitle || 'ESTIMATE'; o.showArea = '1'; } persist(coll, o); renderDocNow(); return; }
     case 'pp-line': { const a = el.dataset.area; let at = -1; (o.items||[]).forEach((r,i)=>{ if (((r.area||'').trim()||'Scope of Work')===a) at = i; }); (o.items ||= []).splice(at+1, 0, {area:a, desc:'', qty:1, rate:''}); persist(coll, o); renderDocNow(`.pp-ed [data-list="items"][data-i="${at+1}"]`); return; }
     case 'pp-prices': o.propPrices = el.checked ? '1' : ''; persist(coll, o); renderDocNow(); return;
     case 'pp-move': { const i = +el.dataset.i, dir = +el.dataset.dir, it = o.items[i]; if (!it) return; const key = r => (r.area||'').trim() || 'Scope of Work'; let j = i + dir; while (j >= 0 && j < o.items.length && key(o.items[j]) !== key(it)) j += dir; if (j < 0 || j >= o.items.length) return; [o.items[i], o.items[j]] = [o.items[j], o.items[i]]; persist(coll, o); renderDocNow(); return; }
@@ -2573,9 +2574,10 @@ function proposalEditor(d){
       <div class="pp-add"><button type="button" class="linkbtn" data-act="pp-line" data-area="${esc(sec.area)}">${I.plus} Add line</button></div>
     </div>`).join('')}
     <div class="pp-add"><button type="button" class="linkbtn" data-act="pp-sec">${I.plus} Add section</button></div>
-    <div class="pp-total"><span>TOTAL PROJECT COST (USD)</span><input class="in plain n" data-k="lump" inputmode="decimal" placeholder="${pr && sum ? sum.toFixed(2) : '0.00'}" value="${esc(d.lump??'')}"></div>
+    <div class="pp-total"><span>PROJECT PRICE (USD)</span><input class="in plain n" data-k="lump" inputmode="decimal" placeholder="${pr && sum ? sum.toFixed(2) : '0.00'}" value="${esc(d.lump??'')}"></div>
     ${pr ? `<small class="muted pp-sumnote" data-ppsum>${sum ? `The line prices add up to ${fmt(sum,1)}. ${N(d.lump) && Math.abs(N(d.lump)-sum)>0.004 ? 'The total above is different: clear it to use the sum.' : 'Leave the total empty to use this sum.'}` : 'Type a price on the lines, or just the total.'}</small>` : ''}
     <label class="f"><span>Closing line</span><input class="in plain" data-k="closing" placeholder="${PP_CLOSING}" value="${esc(d.closing||'')}"></label>
+    <small class="muted">Below you can add a discount, your markup, tax, a deposit, the payment plan, the contract and notes, the same as on a standard estimate. The client sees the final total.</small>
   </div>`;
 }
 document.addEventListener('input', e => {
@@ -2612,7 +2614,10 @@ function proposalPaper(d){
     <div class="ppv-meta"><div><b>Prepared for</b>${to.map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Project</b>${[d.summary, d.property].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Date</b><span>${fdateEn(d.date)}</span><b>Prepared by</b><span>${esc(d.pby||st.ownerName||'')}</span></div></div>
     ${(d.intro||'').trim() ? `<p class="ppv-p">Dear ${esc(to[0]||'client')},</p><p class="ppv-p">${esc(d.intro.trim())}</p>` : ''}
     ${secs.map(s=>`<div class="ppv-sec"><div class="ppv-h">${esc(s.area)}</div>${s.rows.map(x=>`<div class="ppv-r" ${x.amt?'style="display:flex;justify-content:space-between;gap:14px"':''}><span>${esc(x.t)}</span>${x.amt?`<b style="white-space:nowrap">${x.amt}</b>`:''}</div>`).join('')}</div>`).join('')}
+    ${d.startDate || d.completion || d.validUntil ? `<div class="ppv-sec"><div class="ppv-h">Project Schedule</div>${d.startDate?`<div class="ppv-r">Estimated start: ${fdateEn(d.startDate)}</div>`:''}${d.completion?`<div class="ppv-r">Estimated completion: ${fdateEn(d.completion)}</div>`:''}${d.validUntil?`<div class="ppv-r">This estimate is valid until ${fdateEn(d.validUntil)}.</div>`:''}</div>` : ''}
+    ${t.disc || N(d.taxRate) ? `<div class="ppv-brk"><div><span>Subtotal</span><b>${money(t.base * (d.useMarkup ? 1 + N(d.markup)/100 : 1))}</b></div>${t.disc?`<div><span>Discount${d.discLabel?` (${esc(d.discLabel)})`:''}</span><b>-${money(t.disc * (d.useMarkup ? 1 + N(d.markup)/100 : 1))}</b></div>`:''}${N(d.taxRate)?`<div><span>Tax (${N(d.taxRate)}%)</span><b>${money(t.tax)}</b></div>`:''}</div>` : ''}
     <div class="ppv-total"><span>TOTAL PROJECT COST (USD)</span><span>${money(t.total)}</span></div>
+    ${t.dep ? `<div class="ppv-brk"><div><span>Deposit required</span><b>${money(t.dep)}</b></div></div>` : ''}
     ${pr.rows.length ? `<div class="ppv-sec"><div class="ppv-h">Payment Schedule</div>${pr.rows.map((r,i)=>`<div class="ppv-r" style="display:flex;justify-content:space-between;gap:12px"><span>${esc(r.label||'Payment '+(i+1))}${r.whenText?' — '+esc(r.whenText):''}</span><b>${money(r.amount)}</b></div>`).join('')}</div>` : ''}
     ${(d.notes||'').trim() ? `<p class="ppv-p" style="white-space:pre-wrap">${esc(d.notes.trim())}</p>` : ''}
     <p class="ppv-p">${esc((d.closing||'').trim() || PP_CLOSING)}</p>
@@ -2651,8 +2656,12 @@ function makeProposalPDF(d){
   };
   propSections(d).map(s=>({area:s.area, rows:s.rows.filter(x=>(x.r.desc||'').trim()).map(x=>{ const amt = pp && N(x.r.rate) ? money(N(x.r.qty||1)*N(x.r.rate)) : ''; return {lines: rowsOf(x.r.desc.trim(), amt ? CW-16-90 : CW-16), amt}; })})).filter(s=>s.rows.length)
     .forEach(s => section(s.area, s.rows, (r, yy) => { if (r.amt){ bold(8.5); pdf.text(r.amt, W-M-8, yy+12.5, {align:'right'}); } }));
+  { const sch = [d.startDate && `Estimated start: ${fdateEn(d.startDate)}`, d.completion && `Estimated completion: ${fdateEn(d.completion)}`, d.validUntil && `This estimate is valid until ${fdateEn(d.validUntil)}.`].filter(Boolean); if (sch.length) section('Project Schedule', sch); }
+  const kv = (a, b) => { need(16); norm(9); pdf.text(a, W-M-200, y+10); bold(9); pdf.text(b, W-M-10, y+10, {align:'right'}); y += 15; };
+  if (t.disc || N(d.taxRate)){ const f = d.useMarkup ? 1 + N(d.markup)/100 : 1; y += 2; kv('Subtotal', money(t.base * f)); if (t.disc) kv('Discount' + (d.discLabel ? ` (${String(d.discLabel).slice(0,24)})` : ''), '-' + money(t.disc * f)); if (N(d.taxRate)) kv(`Tax (${N(d.taxRate)}%)`, money(t.tax)); }
   y += 6; need(34); pdf.setFillColor(...BAR); pdf.rect(M, y, CW, 28, 'F'); pdf.setFont('helvetica','bold'); pdf.setFontSize(11.5); pdf.setTextColor(255,255,255);
   pdf.text('TOTAL PROJECT COST (USD)', M+10, y+18.5); pdf.text(money(t.total), W-M-10, y+18.5, {align:'right'}); y += 28 + 14;
+  if (t.dep){ y -= 8; kv('Deposit required', money(t.dep)); y += 8; }
   const pr = planRows(d);
   if (pr.rows.length) section('Payment Schedule', pr.rows.map((r,i)=>({lines: rowsOf(`${r.label||'Payment '+(i+1)}${r.whenText?' — '+r.whenText:''}`).map(l=>l), amt: money(r.amount)})), (r, yy) => { bold(8.5); pdf.text(r.amt, W-M-8, yy+12.5, {align:'right'}); });
   if ((d.notes||'').trim()){ norm(8.5); pdf.splitTextToSize(d.notes.trim(), CW).forEach(l => { need(13); pdf.text(l, M, y+6); y += 12.5; }); y += 10; }
