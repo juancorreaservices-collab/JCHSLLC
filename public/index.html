@@ -2367,9 +2367,9 @@ async function act(name, el){
     case 'est-to-inv': { if (!o.clientId){ toast('Choose a client before converting'); return; } await convertEstimate(o); return; }
     case 'est-to-project': {
       const t = docTotals(o); const cl = S.clients[o.clientId]; const areas = areasOf(o);
-      const p = { id:uid('p'), num: nextProjNum(), name: `${cl?.name||'Client'} – ${areas[0]?.area || 'Project'}`.slice(0,60), type: areas.map(a=>a.area).join(', ').slice(0,80), clientId:o.clientId||'', owner: cl?.name||'', location: o.property || cl?.address || '', month:curMonth(), order:Date.now(), start:'', end:'', status:'No comenzado', price:t.total, down:'', downDate:'', payments:[], purchases:[], subs:[], profitNote:'',
+      const p = { id:uid('p'), num: nextProjNum(), name: `${cl?.name||'Client'} – ${(o.summary||'').trim() || areas[0]?.area || 'Project'}`.slice(0,60), type: ((o.summary||'').trim() || areas.map(a=>a.area).join(', ')).slice(0,80), clientId:o.clientId||'', owner: cl?.name||'', location: o.property || cl?.address || '', month:curMonth(), order:Date.now(), start:'', end:'', status:'No comenzado', price:t.total, down:'', downDate:'', payments:[], purchases:[], subs:[], profitNote:'',
         tasks: areas.map(a=>({text:a.area, status:'Pendiente', notes:a.items.map(i=>i.desc).join('; ').slice(0,300)})), notes:`Created from estimate ${o.number}`, createdAt:new Date().toISOString() };
-      persist('projects', p, true); o.projectId = p.id; o.status='Aceptado'; persist('estimates', o, true); renderDrawer(); toast('Project created in '+monthLabel(p.month)); return;
+      persist('projects', p, true); o.projectId = p.id; o.status='Aceptado'; persist('estimates', o, true); renderDrawer(); toast('Project ' + p.name + ' created in ' + monthLabel(p.month) + '. The estimate is marked as accepted.'); return;
     }
     case 'pay-full': {
       const t = docTotals(o); if (t.balance<=0){ toast('This invoice is already paid'); return; }
@@ -3219,7 +3219,7 @@ function docView(d, coll, isInv){
   return `
   <div class="docpage">
     <button class="linkbtn back" data-act="doc-back">${I.left} ${isInv?'Invoices':'Estimates'}</button>
-    <div class="head dp-headline"><div><h1>${esc(docName(d,coll))}</h1><p>${isInv?'Invoice':'Estimate'} ${esc(d.number)}${cl?' · '+esc(cl.name):''}</p></div><div class="tools">${primary}<button class="btn" data-act="doc-edit">Edit</button>${more}</div></div>
+    <div class="head dp-headline"><div><h1>${esc(docName(d,coll))}</h1><p>${isInv?'Invoice':'Estimate'} ${esc(d.number)}${cl?' · '+esc(cl.name):''}</p></div><div class="tools">${primary}${isInv ? '' : (d.projectId && S.projects[d.projectId] ? `<button class="btn" data-open="projects:${d.projectId}">${I.board} Open project</button>` : `<button class="btn" data-act="est-to-project">${I.board} Create project</button>`)}<button class="btn" data-act="doc-edit">Edit</button>${more}</div></div>
     <section class="card dp-sum">
       <div><span class="label">Status</span><span class="pill ${s[1]}">${s[0]}</span></div>
       <div><span class="label">Client</span>${cl?`<button class="linkbtn" data-act="edit-client" data-id="${cl.id}">${esc(cl.name)}</button>`:'<span class="muted">No client</span>'}</div>
