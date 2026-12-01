@@ -437,7 +437,19 @@ details.menu > summary::-webkit-details-marker{display:none}
 .pp-sec-h{background:#1a1a1a;padding:4px 8px}
 .pp-title{width:100%;border:0;background:transparent;color:#fff;font-weight:700;font-size:14px;padding:6px 4px;outline:0}
 .pp-title::placeholder{color:#9aa3b2}
-.pp-line{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:8px;align-items:start;padding:6px 8px;border-bottom:1px solid var(--line)}
+.pp-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 8px;border-bottom:1px solid var(--line)}
+.pp-line.priced{grid-template-columns:minmax(0,1fr) 104px auto}
+.pp-desc{resize:vertical;min-height:38px;line-height:1.4;font-family:inherit}
+.pp-tools{display:flex;gap:2px;align-items:center;padding-top:3px}
+.pp-mv{width:28px;height:28px;border:0;background:none;border-radius:6px;display:grid;place-items:center;color:var(--ink-3);cursor:pointer}
+.pp-mv:hover{background:var(--surface-2);color:var(--ink)}
+.pp-mv:disabled{opacity:.25;cursor:default}
+.pp-mv svg{width:15px;height:15px}
+.pp-sec-h{display:flex;align-items:center;gap:2px}
+.pp-sec-h .pp-mv{color:#c9d1dc}.pp-sec-h .pp-mv:hover{background:#333;color:#fff}
+.pp-chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2)}
+.pp-sumnote{margin-top:-8px}
+@media(max-width:560px){.pp-line.priced{grid-template-columns:minmax(0,1fr) 84px}.pp-line.priced .pp-tools{grid-column:1/-1;justify-content:flex-end;padding-top:0}}
 .pp-add{padding:8px 10px}
 .pp-ed > .pp-add{padding:0}
 .pp-total{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#1a1a1a;color:#fff;border-radius:8px;padding:10px 14px;font-weight:700}
@@ -975,6 +987,8 @@ button.lrow:hover{background:var(--surface-2)}
   .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);overflow-x:auto;padding:4px max(6px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
   .tabbar button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:6px 2px;font-size:10px;font-weight:600;color:var(--ink-3);border-radius:8px}
   .tabbar button svg{width:20px;height:20px}
+  .tabbar button{position:relative}
+  .tabbar .badge{position:absolute;top:2px;left:calc(50% + 6px);font-size:9px;padding:0 5px;min-width:0;line-height:14px}
   .tabbar button[aria-current="page"]{color:var(--accent)}
   .head h1{font-size:24px}
   .search input{width:100%}
@@ -2245,6 +2259,10 @@ async function act(name, el){
     case 'est-proposal': closeModal(); return newDoc('estimates', newProposalBase());
     case 'fmt-toggle': { if (o.format==='proposal'){ o.format = ''; } else { const t0 = docTotals(o).total; o.format = 'proposal'; if (!N(o.lump) && t0) o.lump = t0; o.ptitle = o.ptitle || 'ESTIMATE'; o.useMarkup = ''; o.showDisc = ''; o.discount = ''; o.taxRate = 0; o.showArea = '1'; } persist(coll, o); renderDocNow(); return; }
     case 'pp-line': { const a = el.dataset.area; let at = -1; (o.items||[]).forEach((r,i)=>{ if (((r.area||'').trim()||'Scope of Work')===a) at = i; }); (o.items ||= []).splice(at+1, 0, {area:a, desc:'', qty:1, rate:''}); persist(coll, o); renderDocNow(`.pp-ed [data-list="items"][data-i="${at+1}"]`); return; }
+    case 'pp-prices': o.propPrices = el.checked ? '1' : ''; persist(coll, o); renderDocNow(); return;
+    case 'pp-move': { const i = +el.dataset.i, dir = +el.dataset.dir, it = o.items[i]; if (!it) return; const key = r => (r.area||'').trim() || 'Scope of Work'; let j = i + dir; while (j >= 0 && j < o.items.length && key(o.items[j]) !== key(it)) j += dir; if (j < 0 || j >= o.items.length) return; [o.items[i], o.items[j]] = [o.items[j], o.items[i]]; persist(coll, o); renderDocNow(); return; }
+    case 'pp-sec-move': { const secs = propSections(o); const k = secs.findIndex(x=>x.area===el.dataset.area), j = k + (+el.dataset.dir); if (k < 0 || j < 0 || j >= secs.length) return; [secs[k], secs[j]] = [secs[j], secs[k]]; o.items = secs.flatMap(x=>x.rows.map(y=>y.r)); persist(coll, o); renderDocNow(); return; }
+    case 'pp-sec-del': { const a = el.dataset.area; const n = (o.items||[]).filter(r=>((r.area||'').trim()||'Scope of Work')===a).length; if (n > 1 && !confirm(`Remove the section "${a}" and its ${n} lines?`)) return; o.items = (o.items||[]).filter(r=>((r.area||'').trim()||'Scope of Work')!==a); if (!o.items.length) o.items = [{area:'Project Scope', desc:'', qty:1, rate:''}]; persist(coll, o); renderDocNow(); return; }
     case 'pp-sec': { let n = 'New section', k = 2; while ((o.items||[]).some(r=>(r.area||'')===n)) n = 'New section ' + k++; (o.items ||= []).push({area:n, desc:'', qty:1, rate:''}); persist(coll, o); renderDocNow(); setTimeout(()=>{ const t = [...document.querySelectorAll('.pp-title')].pop(); t?.focus(); t?.select(); }, 60); return; }
     case 'est-photos': { closeModal(); await newDoc('estimates'); if (S.doc){ S.doc.photoMode = true; renderDocNow(); } return; }
     case 'new-inv': return newDoc('invoices');
@@ -2533,27 +2551,38 @@ function propSections(d){
   (d.items||[]).forEach((r,i) => { const a = (r.area||'').trim() || 'Scope of Work'; if (!(a in idx)){ idx[a] = out.length; out.push({area:a, rows:[]}); } out[idx[a]].rows.push({i, r}); });
   return out;
 }
+const PP_CLOSING = 'Thank you for the opportunity to work with you.';
+function propFor(d){ const cl = S.clients[d.clientId] || {}; const o = (d.pfor||'').split('\n').map(x=>x.trim()).filter(Boolean); return o.length ? o : [cl.name, cl.company && cl.company!==cl.name ? cl.company : '', cl.address, cl.address2, addrL3(cl)].filter(Boolean); }
 function proposalEditor(d){
   if (d.format!=='proposal') return `<div class="pp-switch"><button type="button" class="linkbtn" data-act="fmt-toggle">Use the proposal format (letter, sections and one total)</button></div>`;
-  const secs = propSections(d);
+  const secs = propSections(d); const pr = !!d.propPrices; const sum = (d.items||[]).reduce((a,x)=>a+N(x.qty||1)*N(x.rate),0); const cl = S.clients[d.clientId] || {};
+  const mv = (act, attrs, dir, dis) => `<button type="button" class="pp-mv" data-act="${act}" ${attrs} data-dir="${dir}" ${dis?'disabled':''} aria-label="Move ${dir<0?'up':'down'}" title="Move ${dir<0?'up':'down'}">${dir<0?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`}</button>`;
   return `<div class="pp-ed">
     <div class="pp-switch"><span class="ai-badge">Proposal format</span><button type="button" class="linkbtn muted-l" data-act="fmt-toggle">Back to the standard estimate</button></div>
     <div class="pp-grid">
       <label class="f"><span>Document title</span><input class="in plain" data-k="ptitle" placeholder="ESTIMATE" value="${esc(d.ptitle||'')}"></label>
       <label class="f"><span>Project name</span><input class="in plain" data-k="summary" placeholder="E.g. Flooring & Interior Renovation" value="${esc(d.summary||'')}"></label>
+      <label class="f"><span>Prepared for (leave empty to use the client's name and address)</span><textarea class="in plain" data-k="pfor" rows="3" placeholder="${esc([cl.name, cl.company, cl.address, addrL3(cl)].filter(Boolean).join('\n') || 'Name\nCompany\nAddress')}">${esc(d.pfor||'')}</textarea></label>
+      <label class="f"><span>Prepared by</span><input class="in plain" data-k="pby" placeholder="${esc(S.settings.ownerName||'')}" value="${esc(d.pby||'')}"></label>
     </div>
-    <label class="f"><span>Letter to the client (starts with "Dear ${esc(clientName(d.clientId)||'client')},")</span><textarea class="in plain" data-k="intro" rows="3" placeholder="Please find our proposal for…">${esc(d.intro||'')}</textarea></label>
-    ${secs.map(sec=>`<div class="pp-sec">
-      <div class="pp-sec-h"><input class="pp-title" data-psec="${esc(sec.area)}" value="${esc(sec.area)}" aria-label="Section title" placeholder="Section title"></div>
-      ${sec.rows.map(({i,r})=>`<div class="pp-line"><span class="dp-desc ${AI.dict?'mic':''}"><input class="in plain" data-list="items" data-i="${i}" data-k="desc" placeholder="Describe this part of the work" value="${esc(r.desc||'')}" autocomplete="off">${AI.dict?`<button type="button" class="item-mic ${AI.itemMic===i?'on':''}" data-act="item-mic" data-i="${i}" aria-label="Dictate this line" title="Dictate this line (Spanish or English)">${I.mic}</button>`:''}${AI.itemMic===i||AI.itemBusy===i?`<small class="item-st">${AI.itemBusy===i?'Writing it in English…':'Listening… tap the mic to finish'}</small>`:''}</span><button class="icon-btn" data-act="row-del" data-list="items" data-i="${i}" aria-label="Remove line">${I.trash}</button></div>`).join('')}
+    <label class="f"><span>Letter to the client (starts with "Dear ${esc(propFor(d)[0]||'client')},")</span><textarea class="in plain" data-k="intro" rows="3" placeholder="Please find our proposal for…">${esc(d.intro||'')}</textarea></label>
+    <label class="pp-chk"><input type="checkbox" data-act="pp-prices" ${pr?'checked':''}> Show a price on each line</label>
+    ${secs.map((sec,si)=>`<div class="pp-sec">
+      <div class="pp-sec-h"><input class="pp-title" data-psec="${esc(sec.area)}" value="${esc(sec.area)}" aria-label="Section title" placeholder="Section title">${mv('pp-sec-move', `data-area="${esc(sec.area)}"`, -1, si===0)}${mv('pp-sec-move', `data-area="${esc(sec.area)}"`, 1, si===secs.length-1)}<button type="button" class="pp-mv" data-act="pp-sec-del" data-area="${esc(sec.area)}" aria-label="Remove section" title="Remove this section">${I.trash}</button></div>
+      ${sec.rows.map(({i,r},ri)=>`<div class="pp-line ${pr?'priced':''}"><span class="dp-desc ${AI.dict?'mic':''}"><textarea class="in plain pp-desc" rows="1" data-list="items" data-i="${i}" data-k="desc" placeholder="Describe this part of the work">${esc(r.desc||'')}</textarea>${AI.dict?`<button type="button" class="item-mic ${AI.itemMic===i?'on':''}" data-act="item-mic" data-i="${i}" aria-label="Dictate this line" title="Dictate this line (Spanish or English)">${I.mic}</button>`:''}${AI.itemMic===i||AI.itemBusy===i?`<small class="item-st">${AI.itemBusy===i?'Writing it in English…':'Listening… tap the mic to finish'}</small>`:''}</span>${pr?`<input class="in plain n" data-list="items" data-i="${i}" data-k="rate" inputmode="decimal" placeholder="Price" value="${esc(r.rate??'')}">`:''}<span class="pp-tools">${mv('pp-move', `data-i="${i}"`, -1, ri===0)}${mv('pp-move', `data-i="${i}"`, 1, ri===sec.rows.length-1)}<button type="button" class="pp-mv" data-act="row-del" data-list="items" data-i="${i}" aria-label="Remove line" title="Remove this line">${I.trash}</button></span></div>`).join('')}
       <div class="pp-add"><button type="button" class="linkbtn" data-act="pp-line" data-area="${esc(sec.area)}">${I.plus} Add line</button></div>
     </div>`).join('')}
     <div class="pp-add"><button type="button" class="linkbtn" data-act="pp-sec">${I.plus} Add section</button></div>
-    <div class="pp-total"><span>TOTAL PROJECT COST (USD)</span><input class="in plain n" data-k="lump" inputmode="decimal" placeholder="0.00" value="${esc(d.lump??'')}"></div>
+    <div class="pp-total"><span>TOTAL PROJECT COST (USD)</span><input class="in plain n" data-k="lump" inputmode="decimal" placeholder="${pr && sum ? sum.toFixed(2) : '0.00'}" value="${esc(d.lump??'')}"></div>
+    ${pr ? `<small class="muted pp-sumnote" data-ppsum>${sum ? `The line prices add up to ${fmt(sum,1)}. ${N(d.lump) && Math.abs(N(d.lump)-sum)>0.004 ? 'The total above is different: clear it to use the sum.' : 'Leave the total empty to use this sum.'}` : 'Type a price on the lines, or just the total.'}</small>` : ''}
+    <label class="f"><span>Closing line</span><input class="in plain" data-k="closing" placeholder="${PP_CLOSING}" value="${esc(d.closing||'')}"></label>
   </div>`;
 }
 document.addEventListener('input', e => {
-  const el = e.target; if (!el.dataset || el.dataset.psec == null || !S.doc?.draft) return;
+  const el = e.target; if (el.classList?.contains('pp-desc')) ppGrow(el);
+  if (el.closest?.('.pp-ed') && (el.dataset.k==='rate' || el.dataset.k==='lump') && S.doc?.draft){ setTimeout(() => { const d = S.doc?.draft, n = $('[data-ppsum]'); if (!d || !n) return; const sum = (d.items||[]).reduce((a,x)=>a+N(x.qty||1)*N(x.rate),0);
+    n.textContent = sum ? `The line prices add up to ${fmt(sum,1)}. ${N(d.lump) && Math.abs(N(d.lump)-sum)>0.004 ? 'The total above is different: clear it to use the sum.' : 'Leave the total empty to use this sum.'}` : 'Type a price on the lines, or just the total.'; const li = $('.pp-total [data-k="lump"]'); if (li) li.placeholder = sum ? sum.toFixed(2) : '0.00'; }, 0); }
+  if (!el.dataset || el.dataset.psec == null || !S.doc?.draft) return;
   const d = S.doc.draft, old = el.dataset.psec, nv = el.value;
   (d.items||[]).forEach(r => { if (((r.area||'').trim() || 'Scope of Work') === old) r.area = nv; });
   el.dataset.psec = nv.trim() || 'Scope of Work'; const b = el.closest('.pp-sec')?.querySelector('[data-act="pp-line"]'); if (b) b.dataset.area = el.dataset.psec;
@@ -2575,18 +2604,18 @@ function estChooser(){
 function newProposalBase(extra={}){ return {format:'proposal', ptitle:'ESTIMATE', intro:'', lump:'', notes:'', noContract:'1', showArea:'1', items:[{area:'Project Scope', desc:'', qty:1, rate:''}], ...extra}; }
 function proposalPaper(d){
   const st = S.settings, cl = S.clients[d.clientId] || {}, t = docTotals(d);
-  const to = [cl.name, cl.company && cl.company!==cl.name ? cl.company : '', cl.address, cl.address2, addrL3(cl)].filter(Boolean);
-  const secs = propSections(d).map(s=>({area:s.area, rows:s.rows.map(x=>(x.r.desc||'').trim()).filter(Boolean)})).filter(s=>s.rows.length);
+  const to = propFor(d); const pp = !!d.propPrices;
+  const secs = propSections(d).map(s=>({area:s.area, rows:s.rows.filter(x=>(x.r.desc||'').trim()).map(x=>({t:x.r.desc.trim(), amt: pp && N(x.r.rate) ? money(N(x.r.qty||1)*N(x.r.rate)) : ''}))})).filter(s=>s.rows.length);
   const pr = planRows(d);
   return `<div class="ppv"><img src="data:image/jpeg;base64,${LOGO_PDF}" alt="${esc(st.tradeName||'')}" class="ppv-logo"><hr class="ppv-rule">
     <h2 class="ppv-title">${esc((d.ptitle||'ESTIMATE').toUpperCase())}</h2>
-    <div class="ppv-meta"><div><b>Prepared for</b>${to.map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Project</b>${[d.summary, d.property].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Date</b><span>${fdateEn(d.date)}</span><b>Prepared by</b><span>${esc(st.ownerName||'')}</span></div></div>
-    ${(d.intro||'').trim() ? `<p class="ppv-p">Dear ${esc(cl.name||'client')},</p><p class="ppv-p">${esc(d.intro.trim())}</p>` : ''}
-    ${secs.map(s=>`<div class="ppv-sec"><div class="ppv-h">${esc(s.area)}</div>${s.rows.map(x=>`<div class="ppv-r">${esc(x)}</div>`).join('')}</div>`).join('')}
+    <div class="ppv-meta"><div><b>Prepared for</b>${to.map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Project</b>${[d.summary, d.property].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('') || '<span>—</span>'}</div><div><b>Date</b><span>${fdateEn(d.date)}</span><b>Prepared by</b><span>${esc(d.pby||st.ownerName||'')}</span></div></div>
+    ${(d.intro||'').trim() ? `<p class="ppv-p">Dear ${esc(to[0]||'client')},</p><p class="ppv-p">${esc(d.intro.trim())}</p>` : ''}
+    ${secs.map(s=>`<div class="ppv-sec"><div class="ppv-h">${esc(s.area)}</div>${s.rows.map(x=>`<div class="ppv-r" ${x.amt?'style="display:flex;justify-content:space-between;gap:14px"':''}><span>${esc(x.t)}</span>${x.amt?`<b style="white-space:nowrap">${x.amt}</b>`:''}</div>`).join('')}</div>`).join('')}
     <div class="ppv-total"><span>TOTAL PROJECT COST (USD)</span><span>${money(t.total)}</span></div>
     ${pr.rows.length ? `<div class="ppv-sec"><div class="ppv-h">Payment Schedule</div>${pr.rows.map((r,i)=>`<div class="ppv-r" style="display:flex;justify-content:space-between;gap:12px"><span>${esc(r.label||'Payment '+(i+1))}${r.whenText?' — '+esc(r.whenText):''}</span><b>${money(r.amount)}</b></div>`).join('')}</div>` : ''}
     ${(d.notes||'').trim() ? `<p class="ppv-p" style="white-space:pre-wrap">${esc(d.notes.trim())}</p>` : ''}
-    <p class="ppv-p">Thank you for the opportunity to work with you.</p>
+    <p class="ppv-p">${esc((d.closing||'').trim() || PP_CLOSING)}</p>
     <p class="ppv-sign"><b>${esc(st.ownerName||'')}</b>${[st.tradeName, st.phone, st.email].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</p>
     ${contractText(d) ? `<div class="ppv-sec"><div class="ppv-h">Agreement</div><div class="ppv-r" style="white-space:pre-wrap">${esc(contractText(d))}</div></div>` : ''}
   </div>`;
@@ -2605,14 +2634,14 @@ function makeProposalPDF(d){
   header();
   bold(17); pdf.text((d.ptitle||'ESTIMATE').toUpperCase(), M, 134);
   const cols = [M, M+194, M+360], widths = [180, 150, CW-360];
-  const to = [cl.name, cl.company && cl.company!==cl.name ? cl.company : '', cl.address, cl.address2, addrL3(cl)].filter(Boolean);
+  const to = propFor(d); const pp = !!d.propPrices;
   const col = (ci, blocks) => { let yy = 162; blocks.forEach(([label, lines]) => { bold(8.5); pdf.text(label, cols[ci], yy); yy += 12.5; norm(8.5); lines.forEach(l => pdf.splitTextToSize(String(l), widths[ci]).forEach(w => { pdf.text(w, cols[ci], yy); yy += 12.5; })); }); return yy; };
-  y = Math.max(col(0, [['Prepared for', to.length?to:['—']]]), col(1, [['Project', [d.summary, d.property].filter(Boolean).length ? [d.summary, d.property].filter(Boolean) : ['—']]]), col(2, [['Date', [fdateEn(d.date)]], ['Prepared by', [st.ownerName||'']]])) + 12;
+  y = Math.max(col(0, [['Prepared for', to.length?to:['—']]]), col(1, [['Project', [d.summary, d.property].filter(Boolean).length ? [d.summary, d.property].filter(Boolean) : ['—']]]), col(2, [['Date', [fdateEn(d.date)]], ['Prepared by', [d.pby||st.ownerName||'']]])) + 12;
   if ((d.intro||'').trim()){
-    norm(8.5); pdf.text(`Dear ${cl.name||'client'},`, M, y); y += 15;
+    norm(8.5); pdf.text(`Dear ${to[0]||'client'},`, M, y); y += 15;
     pdf.splitTextToSize(d.intro.trim(), CW).forEach(l => { need(13); pdf.text(l, M, y); y += 12.5; }); y += 10;
   }
-  const rowsOf = txt => { norm(8.5); return pdf.splitTextToSize(String(txt), CW-16); };
+  const rowsOf = (txt, w=CW-16) => { norm(8.5); return pdf.splitTextToSize(String(txt), w); };
   const section = (title, rows, draw) => {
     const hs = rows.map(r => (r.lines || rowsOf(r)).length * 11.5 + 7.5); const total = 20 + hs.reduce((a,b)=>a+b,0) + 8;
     if (y + total > BOT && total < BOT - 124) newPage(); else need(20 + (hs[0]||0));
@@ -2620,13 +2649,14 @@ function makeProposalPDF(d){
     rows.forEach((r,i) => { const lines = r.lines || rowsOf(r); const h = hs[i]; need(h); norm(8.5); lines.forEach((l,k)=>pdf.text(l, M+8, y+12.5+k*11.5)); if (draw) draw(r, y); y += h; pdf.setDrawColor(200,200,200); pdf.setLineWidth(.5); pdf.line(M, y, W-M, y); });
     y += 8;
   };
-  propSections(d).map(s=>({area:s.area, rows:s.rows.map(x=>(x.r.desc||'').trim()).filter(Boolean)})).filter(s=>s.rows.length).forEach(s => section(s.area, s.rows));
+  propSections(d).map(s=>({area:s.area, rows:s.rows.filter(x=>(x.r.desc||'').trim()).map(x=>{ const amt = pp && N(x.r.rate) ? money(N(x.r.qty||1)*N(x.r.rate)) : ''; return {lines: rowsOf(x.r.desc.trim(), amt ? CW-16-90 : CW-16), amt}; })})).filter(s=>s.rows.length)
+    .forEach(s => section(s.area, s.rows, (r, yy) => { if (r.amt){ bold(8.5); pdf.text(r.amt, W-M-8, yy+12.5, {align:'right'}); } }));
   y += 6; need(34); pdf.setFillColor(...BAR); pdf.rect(M, y, CW, 28, 'F'); pdf.setFont('helvetica','bold'); pdf.setFontSize(11.5); pdf.setTextColor(255,255,255);
   pdf.text('TOTAL PROJECT COST (USD)', M+10, y+18.5); pdf.text(money(t.total), W-M-10, y+18.5, {align:'right'}); y += 28 + 14;
   const pr = planRows(d);
   if (pr.rows.length) section('Payment Schedule', pr.rows.map((r,i)=>({lines: rowsOf(`${r.label||'Payment '+(i+1)}${r.whenText?' — '+r.whenText:''}`).map(l=>l), amt: money(r.amount)})), (r, yy) => { bold(8.5); pdf.text(r.amt, W-M-8, yy+12.5, {align:'right'}); });
   if ((d.notes||'').trim()){ norm(8.5); pdf.splitTextToSize(d.notes.trim(), CW).forEach(l => { need(13); pdf.text(l, M, y+6); y += 12.5; }); y += 10; }
-  need(96); y += 10; norm(8.5); pdf.text('Thank you for the opportunity to work with you.', M, y); y += 34;
+  need(96); y += 10; norm(8.5); { const cls = pdf.splitTextToSize((d.closing||'').trim() || PP_CLOSING, CW); pdf.text(cls, M, y); y += 34 + (cls.length-1)*12.5; }
   bold(8.5); pdf.text(st.ownerName||'', M, y); norm(8.5); [st.tradeName, st.phone, st.email].filter(Boolean).forEach((l,i)=>pdf.text(l, M, y+12.5*(i+1))); y += 12.5*4 + 10;
   const ct = contractText(d), notices = legalNotices(d);
   if (ct || notices.length){
@@ -2999,6 +3029,7 @@ function aiApply(d, coll, r){
   if (r.property) d.property = String(r.property);
   if (r.summary) d.summary = String(r.summary);
   const prop = !isInv && d.format==='proposal';
+  if (prop && Array.isArray(r.items) && r.items.some(x=>x && x.rate!==null && x.rate!==undefined && x.rate!=='' && N(x.rate)>0)) d.propPrices = '1';
   if (prop){ if (r.title) d.ptitle = String(r.title).toUpperCase(); if (r.letter) d.intro = String(r.letter).replace(/^dear[^,\n]*,\s*/i,''); if (r.lumpTotal !== null && r.lumpTotal !== undefined && N(r.lumpTotal) > 0) d.lump = Math.round(N(r.lumpTotal)*100)/100; }
   if (Array.isArray(r.items) && r.items.length){
     d.items = r.items.filter(x=>x && String(x.desc||'').trim()).map(x=>{ const has = x.rate!==null && x.rate!==undefined && x.rate!=='' && isFinite(Number(x.rate));
@@ -3057,7 +3088,8 @@ function openDoc(coll, id, mode, draft, isNew){
   S.view = 'doc'; render(); renderDocNow(); window.scrollTo(0,0);
 }
 const docLabel = coll => coll==='invoices' ? 'invoice' : 'estimate';
-function renderDocNow(focusSel){ const v = $('#view'); if (!v || S.view!=='doc') return; v.innerHTML = vDocPage(); if (focusSel) $(focusSel, v)?.focus(); }
+const ppGrow = t => { t.style.height = 'auto'; t.style.height = Math.max(38, t.scrollHeight + 2) + 'px'; };
+function renderDocNow(focusSel){ const v = $('#view'); if (!v || S.view!=='doc') return; v.innerHTML = vDocPage(); v.querySelectorAll('.pp-desc').forEach(ppGrow); if (focusSel) $(focusSel, v)?.focus(); }
 function vDocPage(){
   const D = S.doc; if (!D) return '';
   const coll = D.coll, isInv = coll==='invoices';
