@@ -410,6 +410,18 @@ details.menu > summary::-webkit-details-marker{display:none}
 .viewline{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-3);margin:4px 0 0}
 .viewline svg{width:15px;height:15px}
 .viewline.seen{color:var(--ok);font-weight:600}
+.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch-card{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px;cursor:pointer;color:var(--ink)}
+.ch-card:hover{border-color:var(--accent);background:var(--surface-2)}
+.ch-card svg{width:22px;height:22px;flex-shrink:0;color:var(--accent);margin-top:2px}
+.ch-card span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ch-card b{font-size:15px}
+.ch-card b em{font-style:normal;font-weight:600;font-size:11px;color:var(--warn);background:var(--warn-soft);border-radius:99px;padding:2px 8px;margin-left:8px;white-space:nowrap}
+.ch-card small{font-size:13px;color:var(--ink-3);line-height:1.4}
+.ch-tpl{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.ch-trow{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;gap:10px;align-items:center;padding:4px 0}
+.ch-trow .linkbtn{text-align:left;font-weight:600}
+@media(max-width:560px){.ch-grid{grid-template-columns:1fr}}
 .photo-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);border-radius:12px;padding:26px 16px;cursor:pointer;background:var(--surface-2);color:var(--ink-2);text-align:center}
 .photo-drop:hover{border-color:var(--accent);color:var(--accent)}
 .photo-drop svg{width:28px;height:28px}
@@ -1113,6 +1125,7 @@ const DEFAULT_SETTINGS = {
   legalName:'JCHS LLC', tradeName:'JC Home Services', ownerName:'Juan Correa', phone:'', email:'', address:'', license:'',
   goalAmount:50000, goalDate:'2026-12-26',
   invPrefix:'INV-', invNext:1001, estPrefix:'EST-', estNext:1001, taxRate:0, payDays:15, markup:15, autoReceipt:'1',
+  aiRules:'- Write everything the client sees in professional English, even when I speak Spanish.\n- Explain each item in one full sentence so the client understands what is included.\n- Do not show a price for each line; show only the total.\n- Do not invent prices, payment terms, deposits or validity periods. Ask me instead.\n- Add the 15% markup only when I ask for it.',
   estTerms:'Thank you for the opportunity to work on your home. Please let me know if you have any questions.',
   invTerms:'Thank you for your business!',
   contractTerms:'', flNotices:'', cilbContact:'Construction Industry Licensing Board, 2601 Blair Stone Road, Tallahassee, FL 32399-1039, (850) 487-1395',
@@ -1120,12 +1133,12 @@ const DEFAULT_SETTINGS = {
 };
 const S = {
   db:null, mcp:null, dl:null, live:false, loaded:{},
-  projects:{}, clients:{}, estimates:{}, invoices:{}, services:{}, expenses:{}, items:{}, events:{}, views:{}, calMonth:null, invTab:'unpaid', estTab:'active', docQ:'', cliQ:'', projTab:'resumen', projArch:'active', sumMonth:'all', assets:null, repYear:null, expMonth:'all', expCat:'Todas',
+  projects:{}, clients:{}, estimates:{}, invoices:{}, services:{}, expenses:{}, items:{}, events:{}, views:{}, templates:{}, calMonth:null, invTab:'unpaid', estTab:'active', docQ:'', cliQ:'', projTab:'resumen', projArch:'active', sumMonth:'all', assets:null, repYear:null, expMonth:'all', expCat:'Todas',
   settings:{...DEFAULT_SETTINGS},
   view:'panel', boardStart:null, boardFilter:'Todos', boardQ:'',
   docFilter:'Todos', mailQ:'in:inbox', drawer:null,
 };
-const COLL = ['projects','clients','estimates','invoices','services','expenses','items','events','views'];
+const COLL = ['projects','clients','estimates','invoices','services','expenses','items','events','views','templates'];
 const list = c => Object.values(S[c]);
 const clientName = id => S.clients[id]?.name || '';
 
@@ -2218,12 +2231,22 @@ async function act(name, el){
     case 'doc-del-yes': { const dcoll = S.doc.coll, did = S.doc.id; const d0 = S[dcoll][did]; if (dcoll==='invoices' && d0?.projectId){ d0.payments=[]; syncInvoicePayments(d0); } Object.values(S.estimates).forEach(e=>{ if (e.convertedTo===did){ e.convertedTo=''; persist('estimates',e,true); } }); closeModal(); S.forceGo = true; go(dcoll==='invoices'?'facturas':'estimados'); await remove(dcoll, did); renderView(); toast('Deleted'); return; }
     case 'close': return closeDrawer();
     case 'new-project': return newProject(el.dataset.month);
-    case 'new-est': return newDoc('estimates');
-    case 'est-proposal': return newDoc('estimates', newProposalBase());
+    case 'new-est': return estChooser();
+    case 'est-blank': closeModal(); return newDoc('estimates');
+    case 'est-scope': { closeModal(); await newDoc('estimates', newProposalBase()); if (S.doc){ S.doc.scopeMode = true; renderDocNow(); setTimeout(()=>$('#ai-in')?.focus(), 80); } return; }
+    case 'est-tpl': { const t = S.templates[el.dataset.id]; if (!t) return; closeModal(); const { id, name, createdAt, updatedAt, ...body } = structuredClone(t); return newDoc('estimates', {...body, noContract: body.format==='proposal' ? '1' : ''}); }
+    case 'tpl-del': { await remove('templates', el.dataset.id); return estChooser(); }
+    case 'tpl-save-ask': return openModal('Save as template', `<p class="muted" style="margin:0 0 10px">Keeps the sections, lines, letter and payment plan so you can start a new estimate from them. The client, address, date and total are not saved.</p><label class="f"><span>Template name</span><input class="in plain" id="tpl-name" value="${esc(o.summary || autoDocName(o) || '')}" placeholder="E.g. Flooring – HOA"></label>`, `<button class="btn" data-act="modal-close">Cancel</button><button class="btn primary" data-act="tpl-save">Save template</button>`);
+    case 'tpl-save': { const nm = ($('#tpl-name')?.value||'').trim(); if (!nm){ $('#tpl-name')?.focus(); return; }
+      const t = {id:uid('t'), name:nm, format:o.format||'', ptitle:o.ptitle||'', intro:o.intro||'', summary:o.summary||'', notes:o.notes||'', showArea:o.showArea??'1', lump:'',
+        items:(o.items||[]).filter(r=>(r.desc||'').trim()).map(r=>({area:r.area||'', desc:r.desc, qty:r.qty||1, rate:o.format==='proposal'?'':(r.rate??'')})),
+        plan:(o.plan||[]).filter(r=>r.kind!=='$').map(({label,when,kind,value})=>({label,when,kind,value})), createdAt:new Date().toISOString()};
+      persist('templates', t, true); closeModal(); toast(`Template "${nm}" saved. Find it under New estimate.`); return; }
+    case 'est-proposal': closeModal(); return newDoc('estimates', newProposalBase());
     case 'fmt-toggle': { if (o.format==='proposal'){ o.format = ''; } else { const t0 = docTotals(o).total; o.format = 'proposal'; if (!N(o.lump) && t0) o.lump = t0; o.ptitle = o.ptitle || 'ESTIMATE'; o.useMarkup = ''; o.showDisc = ''; o.discount = ''; o.taxRate = 0; o.showArea = '1'; } persist(coll, o); renderDocNow(); return; }
     case 'pp-line': { const a = el.dataset.area; let at = -1; (o.items||[]).forEach((r,i)=>{ if (((r.area||'').trim()||'Scope of Work')===a) at = i; }); (o.items ||= []).splice(at+1, 0, {area:a, desc:'', qty:1, rate:''}); persist(coll, o); renderDocNow(`.pp-ed [data-list="items"][data-i="${at+1}"]`); return; }
     case 'pp-sec': { let n = 'New section', k = 2; while ((o.items||[]).some(r=>(r.area||'')===n)) n = 'New section ' + k++; (o.items ||= []).push({area:n, desc:'', qty:1, rate:''}); persist(coll, o); renderDocNow(); setTimeout(()=>{ const t = [...document.querySelectorAll('.pp-title')].pop(); t?.focus(); t?.select(); }, 60); return; }
-    case 'est-photos': { await newDoc('estimates'); if (S.doc){ S.doc.photoMode = true; renderDocNow(); } return; }
+    case 'est-photos': { closeModal(); await newDoc('estimates'); if (S.doc){ S.doc.photoMode = true; renderDocNow(); } return; }
     case 'new-inv': return newDoc('invoices');
     case 'new-client': { const c={id:uid('c'),name:'New client',contactFirst:'',contactLast:'',email:'',phone:'',mobile:'',company:'',website:'',account:'',address:'',address2:'',city:'',state:'FL',zip:'',shipSame:'',notes:'',createdAt:new Date().toISOString()}; persist('clients',c,true); openDrawer('clients',c.id); setTimeout(()=>$('.title-in')?.select(),250); return; }
     case 'doc-tab': S[el.dataset.key] = el.dataset.v; return renderView();
@@ -2536,6 +2559,19 @@ document.addEventListener('input', e => {
   el.dataset.psec = nv.trim() || 'Scope of Work'; const b = el.closest('.pp-sec')?.querySelector('[data-act="pp-line"]'); if (b) b.dataset.area = el.dataset.psec;
   S.doc.dirty = true; draftTouch();
 });
+function estChooser(){
+  const ai = !!AI.sample; const tpls = list('templates').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const tag = ai ? '' : '<em>needs the AI key</em>';
+  const card = (attrs, icon, title, sub, extra='') => `<button type="button" class="ch-card" ${attrs}>${icon}<span><b>${title}${extra}</b><small>${sub}</small></span></button>`;
+  openModal('New estimate', `<div class="ch-grid">
+    ${card('data-act="est-scope"', I.est, 'Scope of work', 'Describe or dictate the job. Kuadra writes the letter, the sections, each item explained and the total.', tag)}
+    ${card('data-act="est-photos"', I.camera, 'From photos', 'Add photos of the job and Kuadra writes the work it sees.', tag)}
+    <label class="ch-card">${I.clip}<span><b>From a PDF</b><small>Bring in an estimate that already exists and edit it.</small></span><input type="file" id="pdf-import" accept="application/pdf,.pdf" hidden></label>
+    ${card('data-act="est-proposal"', I.inv, 'Blank proposal', 'Type it yourself: letter, sections and one total.')}
+    ${card('data-act="est-blank"', I.plus, 'Blank estimate', 'Type it yourself: line items with quantity and price.')}
+  </div>
+  ${tpls.length ? `<div class="ch-tpl"><div class="lbl">Your templates</div>${tpls.map(t=>`<div class="ch-trow"><button type="button" class="linkbtn" data-act="est-tpl" data-id="${t.id}">${esc(t.name)}</button><small class="muted">${t.format==='proposal'?'Proposal':'Estimate'} · ${(t.items||[]).length} lines</small><button class="icon-btn" data-act="tpl-del" data-id="${t.id}" aria-label="Delete template">${I.trash}</button></div>`).join('')}</div>` : `<p class="muted" style="font-size:13px;margin:14px 0 0">Tip: open any estimate, choose More actions → Save as template, and it will appear here.</p>`}`, `<button class="btn" data-act="modal-close">Cancel</button>`);
+}
 function newProposalBase(extra={}){ return {format:'proposal', ptitle:'ESTIMATE', intro:'', lump:'', notes:'', noContract:'1', showArea:'1', items:[{area:'Project Scope', desc:'', qty:1, rate:''}], ...extra}; }
 function proposalPaper(d){
   const st = S.settings, cl = S.clients[d.clientId] || {}, t = docTotals(d);
@@ -2662,7 +2698,7 @@ function pdfToProposal(rows){
   return res;
 }
 async function importPdfEstimate(file){
-  if (!file) return; if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)){ toast('Choose a PDF file.'); return; }
+  if (!file) return; if (!$('#modal').hidden) closeModal(); if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)){ toast('Choose a PDF file.'); return; }
   toast('Reading the PDF…');
   let r; try { r = pdfToProposal(await readPdfLines(file)); } catch(e){ toast('That PDF could not be read. If it is a scan, use "From photos" instead.'); return; }
   if (!r.sections.length && !AI.sample){ toast('No text was found in that PDF. If it is a scan, it needs the AI turned on.'); return; }
@@ -2678,7 +2714,23 @@ async function importPdfEstimate(file){
 }
 document.addEventListener('change', e => { if (e.target.id === 'pdf-import'){ const f = e.target.files?.[0]; e.target.value = ''; importPdfEstimate(f); } });
 function aiBox(d, coll){
-  if (AI.sample === null) return window.claude?.standalone && d && S.doc?.photoMode ? `<section class="aibox"><div class="ai-h"><span class="ai-badge">From photos</span></div><div class="note warn">Building an estimate from photos needs the AI, and it is not turned on in this Kuadra yet. It is a one-time setup: tap your email at the bottom of the menu (on a phone, the status dot at the top), go to <b>Connections</b> and paste your Anthropic API key. Until then you can fill in the estimate by hand below.</div></section>` : '';
+  if (AI.sample === null) return window.claude?.standalone && d && (S.doc?.photoMode || S.doc?.scopeMode) ? `<section class="aibox"><div class="ai-h"><span class="ai-badge">${S.doc?.scopeMode?'Scope of work':'From photos'}</span></div><div class="note warn">${S.doc?.scopeMode?'Writing the scope of work':'Building an estimate from photos'} needs the AI, and it is not turned on in this Kuadra yet. It is a one-time setup: tap your email at the bottom of the menu (on a phone, the status dot at the top), go to <b>Connections</b> and paste your Anthropic API key. Until then you can fill in the estimate by hand below.</div></section>` : '';
+  if (S.doc?.scopeMode && coll==='estimates' && !(d.items||[]).some(r=>(r.desc||'').trim()) && !S.doc?.aiQ?.length){ const n = docFiles(d).length;
+    return `<section class="aibox photo">
+      <div class="ai-h"><span class="ai-badge">Scope of work</span><small>Describe the job and Kuadra writes the full scope: a letter, sections, each item explained, exclusions and the total. You edit everything before sending.</small></div>
+      <textarea class="in plain" id="ai-in" rows="5" placeholder="The job: what will be done, where, sizes, materials, the client and the total price. Spanish is fine, typed or dictated. E.g. Para Liz Da Silva en La Reserva, quitar piso de madera y poner 1,160 pies de tile, reinstalar baseboards, incluye materiales, total 18,638."></textarea>
+      <div id="ai-partial" class="ai-partial"></div>
+      <textarea class="in plain" id="ai-how" rows="2" placeholder="Optional: how you want this one written. E.g. Add an HOA compliance section, no exclusions, call it REVISED ESTIMATE.">${esc(S.doc.aiHow||'')}</textarea>
+      ${aiFilesHTML(d)}
+      <div class="ai-actions">
+        ${AI.dict ? `<button class="btn" id="ai-mic" data-act="ai-mic">${I.mic} ${AI.listening?'Stop':'Dictate'}</button>` : ''}
+        <label class="btn" title="Photos or PDF of the job, notes on paper, inspections">${I.clip} Attach${n?` (${n})`:''}<input type="file" id="ai-file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" multiple hidden></label>
+        <button class="btn primary" id="ai-go" data-act="ai-go">Write the scope of work</button>
+        <button class="btn ghost" id="ai-stop" data-act="ai-stop" hidden>Stop</button>
+        <span id="ai-status" class="muted" style="font-size:13px"></span>
+      </div>
+      <small class="muted">Your standing rules from Settings → AI writing rules are always applied.</small>
+    </section>`; }
   if (S.doc?.photoMode && coll==='estimates' && !(d.items||[]).some(r=>(r.desc||'').trim()) && !S.doc?.aiQ?.length){ const n = docFiles(d).length;
     return `<section class="aibox photo">
       <div class="ai-h"><span class="ai-badge">Estimate from photos</span><small>Add photos of the job. Kuadra looks at them, writes the work line by line, and you edit everything before sending.</small></div>
@@ -2830,6 +2882,8 @@ function aiPrompt(d, coll, request, answers, docsDesc){
     items: (d.items||[]).filter(r=>(r.desc||'').trim()).map(r=>({area:r.area||'', desc:r.desc, qty:N(r.qty||1), rate: r.rate===''||r.rate==null ? null : N(r.rate)})),
     markupPercent: !isInv && d.useMarkup ? N(d.markup) : 0, discount: d.showDisc ? {type:d.discType||'$', value:N(d.discount), label:d.discLabel||''} : null,
     taxPercent: N(d.taxRate)||0, depositPercent: !isInv && d.showDep && d.depType!=='$' ? N(d.deposit) : null };
+  const prop = !isInv && d.format==='proposal'; if (prop){ cur.title = d.ptitle || 'ESTIMATE'; cur.letter = d.intro || null; cur.lumpTotal = N(d.lump) || null; }
+  const rules = (S.settings.aiRules||'').trim();
   const clients = list('clients').map(c=>c.name).filter(Boolean).sort().join(' | ');
   return `You fill out ${isInv?'an INVOICE':'an ESTIMATE'} for JC Home Services, a home repair and remodeling contractor in Southwest Florida (owner: Juan Correa). The owner describes the work in Spanish or English, often dictated by voice, so expect informal wording, numbers said as words and small transcription mistakes.
 
@@ -2839,7 +2893,7 @@ Reply with ONLY one JSON object, no other text:
  "notes": string|null, "markupPercent": number|null,
  "discount": {"type": "$"|"%", "value": number, "label": string}|null,
  "taxPercent": number|null, "depositPercent": number|null${isInv?', "dueInDays": number|null':''},
- "showLinePrices": "total"|"price"|"all"|null,
+ "showLinePrices": "total"|"price"|"all"|null,${prop?'\n "title": string|null, "letter": string|null, "lumpTotal": number|null,':''}
  "questions": [{"q": string, "options": [string]}],
  "message": string}
 
@@ -2854,7 +2908,21 @@ Rules:
 - "showLinePrices": only if the owner says what the client should see: "total" = only the total, "price" = price per line, "all" = qty, price and amount. Otherwise null.
 - "questions": fill in everything you can FIRST, then ask the owner (in English, short and direct, max 6) about anything missing or unclear that the document needs. Ask for: the client if none is set or the name is unclear; the job address if missing; the price of EVERY line whose rate is null (one question per line, e.g. "How much do you charge to install the vanity?"); quantities or measurements when the price depends on them (sq ft, number of doors, etc.); unclear scope (materials included or not, which rooms)${isInv?'; the due date if not given':'; whether to add the 15% markup if he did not mention it'}. Give 2-4 short "options" when the answer is a choice (e.g. ["Yes, add 15%","No"]); use [] when he must type a value. Never ask about something already answered in the request, the answers or the current document. Do not ask about payment terms, deposits or validity periods unless he brought them up. Do not ask whether the client sees line prices (the app asks that). [] when nothing is missing.
 - "message": ONE short sentence in English for the owner saying what you did.
-
+${prop ? `
+SCOPE OF WORK FORMAT. This estimate is a PROPOSAL: a short letter, sections of work, and ONE total price. These rules replace the per-line pricing rules above:
+- "items" are the lines of the scope. "area" is the SECTION TITLE the line belongs to; "desc" is ONE complete, professional sentence that explains that item so the client understands exactly what is included (what is done, where, and the quantity, size or material when the owner gave it). Keep "qty" 1.
+- Organize the work into the sections that fit this job, in a logical order, for example "Project Scope — Demolition", "Project Scope — Installation", "Project Scope — Painting", "Project Scope — Included Services", "Materials", "Project Duration & Site Management", "HOA Compliance" (only when an HOA, condo or community is involved), and "Exclusions". Use the owner's own section names when he gives them.
+- "Exclusions": list work that is clearly NOT part of what the owner described and that clients commonly assume is included for this kind of job (for example permits, furniture moving, repairs of hidden damage). Keep it short and tell the owner in "message" to review it.
+- Do not put prices on the lines: every "rate" is null, unless the owner explicitly asks for a price on each line.
+- "lumpTotal": the total price of the project as the owner said it. If he gave prices for parts of the job, add them up. If he gave no price at all, use null and ask ONE question: "What is the total price for this project?". Never invent it. Do not ask for the price of each line.
+- "summary": a short project name (e.g. "Flooring & Interior Renovation").
+- "title": "ESTIMATE" unless the owner says otherwise (e.g. "REVISED ESTIMATE", "PROPOSAL"). null keeps the current one.
+- "letter": one to three sentences addressed to the client that introduce this proposal, using only facts the owner gave (do not start with "Dear"; Kuadra adds the greeting). null keeps the current one.
+- Duration, working hours, materials brands, measurements: include them only when the owner states them.
+` : ''}${rules ? `
+THE OWNER'S STANDING RULES. He wrote these for every document; follow them, and when they conflict with the defaults above, they win:
+${rules}
+` : ''}
 ${docsDesc ? `ATTACHED DOCUMENTS. The owner attached files to build this document from: photos of handwritten invoices or estimates on paper, store receipts, inspection reports, photos of the job, etc. Images are attached in this order, and text extracted from PDFs follows:
 ${docsDesc}
 
@@ -2877,7 +2945,8 @@ ${answers}`:''}`;
 }
 async function aiRun(followup){
   const D = S.doc; if (!D || D.mode!=='edit' || AI.busy) return;
-  const inp = $('#ai-in'); const typed = (inp?.value||'').trim(); const st = $('#ai-status');
+  const inp = $('#ai-in'); const how = ($('#ai-how')?.value||'').trim(); if ($('#ai-how')) D.aiHow = how;
+  const typed = [(inp?.value||'').trim(), how ? `How the owner wants THIS document written: ${how}` : ''].filter(Boolean).join('\n\n'); const st = $('#ai-status');
   const request = followup ? [D.aiReq, typed].filter(Boolean).join('\n') : typed;
   const answers = followup ? aiAnswerText() + (typed ? `\n- Extra instruction from the owner: ${typed}` : '') : '';
   if (followup){ const cq = D.aiQ?.find(x=>x.id==='cols'); if (cq?.answer) applyColsAnswer(D.draft, cq.answer); }
@@ -2929,9 +2998,11 @@ function aiApply(d, coll, r){
   }
   if (r.property) d.property = String(r.property);
   if (r.summary) d.summary = String(r.summary);
+  const prop = !isInv && d.format==='proposal';
+  if (prop){ if (r.title) d.ptitle = String(r.title).toUpperCase(); if (r.letter) d.intro = String(r.letter).replace(/^dear[^,\n]*,\s*/i,''); if (r.lumpTotal !== null && r.lumpTotal !== undefined && N(r.lumpTotal) > 0) d.lump = Math.round(N(r.lumpTotal)*100)/100; }
   if (Array.isArray(r.items) && r.items.length){
     d.items = r.items.filter(x=>x && String(x.desc||'').trim()).map(x=>{ const has = x.rate!==null && x.rate!==undefined && x.rate!=='' && isFinite(Number(x.rate));
-      return {area:String(x.area||''), desc:String(x.desc).trim(), qty: N(x.qty)||1, rate: has ? Math.round(Number(x.rate)*100)/100 : '', ...(has?{}:{needsPrice:'1'})}; });
+      return {area:String(x.area||''), desc:String(x.desc).trim(), qty: N(x.qty)||1, rate: has ? Math.round(Number(x.rate)*100)/100 : '', ...(has||prop?{}:{needsPrice:'1'})}; });
     if (d.items.some(x=>x.area)) d.showArea = '1';
   }
   if (!isInv && r.markupPercent !== null && r.markupPercent !== undefined){ if (N(r.markupPercent) > 0){ d.useMarkup = '1'; d.markup = N(r.markupPercent); } else d.useMarkup = ''; }
@@ -3107,7 +3178,7 @@ function docView(d, coll, isInv){
   const primary = isInv ? (t.total>0 ? `<button class="btn primary" data-act="email-doc">${I.send} Send</button>` : '')
     : (conv ? `<button class="btn primary" data-act="open-inv" data-id="${conv.id}">View invoice ${esc(conv.number)}</button>` : `<button class="btn primary" data-act="est-to-inv">Convert to invoice</button>`);
   const more = `<details class="menu"><summary class="btn">More actions ▾</summary><div class="menu-list right">
-    <button data-act="email-doc">Send by email</button><button data-act="pdf">Export PDF</button><button data-act="duplicate">Duplicate</button>
+    <button data-act="email-doc">Send by email</button><button data-act="pdf">Export PDF</button><button data-act="duplicate">Duplicate</button>${isInv?'':'<button data-act="tpl-save-ask">Save as template</button>'}
     ${!d.sentAt?`<button data-act="mark-sent">Mark as sent</button>`:''}${!isInv && !d.projectId?`<button data-act="est-to-project">Create project</button>`:''}
     ${!isInv && !conv ? (d.status==='Rechazado' ? `<button data-act="est-reopen">Reopen estimate</button>` : `<button data-act="est-decline-ask">Client declined (archive)</button>`) : ''}
     <button class="danger" data-act="doc-del-ask">Delete</button></div></details>`;
@@ -3328,7 +3399,7 @@ function vDocs(kind){
   };
   return `
   <div class="head"><div><h1>${isInv?'Invoices':'Estimates'}</h1><p>${isInv?'Create, send and collect on your invoices.':'Quote jobs and convert them to invoices in one click.'}</p></div>
-    <div class="tools">${isInv?`${unpaidSent().length?`<button class="btn" data-act="reminders">Reminders <span class="cnt">${unpaidSent().length}</span></button>`:''}<button class="btn" data-act="quick-new">Quick service</button>`:`<button class="btn" data-act="est-photos">${I.camera} From photos</button><label class="btn">${I.clip} From PDF<input type="file" id="pdf-import" accept="application/pdf,.pdf" hidden></label><button class="btn" data-act="est-proposal">Proposal</button>`}<button class="btn primary" data-act="${isInv?'new-inv':'new-est'}">${I.plus} ${isInv?'Create invoice':'Create estimate'}</button></div></div>
+    <div class="tools">${isInv?`${unpaidSent().length?`<button class="btn" data-act="reminders">Reminders <span class="cnt">${unpaidSent().length}</span></button>`:''}<button class="btn" data-act="quick-new">Quick service</button>`:''}<button class="btn primary" data-act="${isInv?'new-inv':'new-est'}">${I.plus} ${isInv?'Create invoice':'New estimate'}</button></div></div>
   ${loading()? loadingBlock(isInv?'your invoices':'your estimates') : `
   <div class="grid g4">${tiles}</div>
   <section class="card">
@@ -4531,6 +4602,7 @@ function vSettings(){
     </div></details></section>
   <section class="card pad grid"><h3 style="font-size:16px">Invoices and estimates</h3>
     <div class="fgrid">${f('Invoice prefix','invPrefix')}${f('Next invoice number','invNext','number')}${f('Estimate prefix','estPrefix')}${f('Next estimate number','estNext','number')}${f('Default tax (%)','taxRate','number')}${f('Days to pay','payDays','number')}<label class="f"><span>Receipts</span><select class="in" data-set="autoReceipt"><option value="1" ${st.autoReceipt!==''?'selected':''}>Email a receipt when a payment comes in</option><option value="" ${st.autoReceipt===''?'selected':''}>Do not send receipts automatically</option></select></label>${f('Markup to add on estimates (%)','markup','number','15','Applied to the total when you choose "Add % to total" on an estimate.')}${f('1099-NEC threshold ($)','threshold1099','number','2000','Payments to a subcontractor at or above this amount are flagged in Reports. Confirm it with your accountant.')}
+    <label class="f full"><span>AI writing rules (Kuadra follows these every time it writes an estimate or invoice for you)</span><textarea class="in" data-set="aiRules" rows="6" placeholder="One rule per line. E.g. Always add an Exclusions section. Never show prices per line.">${esc(st.aiRules||'')}</textarea><small class="muted">Write them in English or Spanish. For one-time instructions, use the box inside the estimate instead.</small></label>
     <label class="f full"><span>Default notes on estimates</span><textarea class="in" data-set="estTerms" rows="3">${esc(st.estTerms)}</textarea></label>
     <label class="f full"><span>Contract the client signs when accepting an estimate</span><textarea class="in" data-set="contractTerms" rows="10" placeholder="Enter your contract terms here. If you leave it blank, the client accepts the estimate without a contract.">${esc(st.contractTerms||'')}</textarea>
       <small class="muted">This text appears below the estimate on the page where the client signs, and in the PDF. Kuadra automatically adds the work, the total and the payment plan. Within the text you can use <code>{payments}</code> (the total and payment plan for that estimate), <code>{total}</code>, <code>{property}</code>, <code>{client}</code>, <code>{estimate}</code> and <code>{completion}</code> (the estimated completion date): Kuadra replaces them on each estimate. ${(st.contractTerms||'').trim()?'':`<button type="button" class="linkbtn" data-act="contract-sample" style="font-size:13px">Use the sample contract</button>`}</small></label>
