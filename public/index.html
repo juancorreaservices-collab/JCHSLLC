@@ -496,6 +496,23 @@ details.menu > summary::-webkit-details-marker{display:none}
 .dp-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:18px}
 .dp-trail{grid-column:1/-1;margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-3)}
 .dp-trail .seen{color:var(--ok);font-weight:600}
+.act{padding:4px 0 6px}
+.act-h{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:14px 18px 6px}
+.act-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 18px;border-top:1px solid var(--line)}
+.act-row:first-of-type{border-top:0}
+.act-row > i,.ac-l > i{width:10px;height:10px;border-radius:50%;background:var(--ink-3);margin-top:5px;flex-shrink:0;display:inline-block}
+.act-row.ok > i,.ac-l.ok > i{background:var(--ok)} .act-row.warn > i,.ac-l.warn > i{background:var(--warn)} .act-row.bad > i,.ac-l.bad > i{background:var(--bad)} .act-row.info > i,.ac-l.info > i{background:var(--info)}
+.act-row b{display:block;font-size:15px;color:var(--ink)}
+.act-row.warn b{color:var(--warn)} .act-row.bad b{color:var(--bad)}
+.act-row span{display:block;font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
+.act-row time{text-align:right;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+.act-row time small{display:block;font-weight:400;color:var(--ink-3);font-size:12px}
+.ac-cell{min-width:170px}
+.ac-l{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+.ac-l > i{margin-top:0;width:8px;height:8px}
+.ac-l em{font-style:normal;font-weight:400;color:var(--ink-3)}
+.ac-l.muted{color:var(--ink-3);font-weight:500} .ac-l.warn{color:var(--warn)} .ac-l.bad{color:var(--bad)}
+@media(max-width:560px){.act-row{grid-template-columns:12px minmax(0,1fr)}.act-row time{grid-column:2;text-align:left}.act-row time small{display:inline;margin-left:6px}}
 .dp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 16px}
 .dp-bar .btn{min-height:40px;padding:0 16px;font-size:14px}
 .dp-bar .btn svg{width:16px;height:16px}
@@ -3316,8 +3333,8 @@ function docView(d, coll, isInv){
       <div><span class="label">Client</span>${cl?`<button class="linkbtn" data-act="edit-client" data-id="${cl.id}">${esc(cl.name)}</button>`:'<span class="muted">No client</span>'}</div>
       <div><span class="label">${isInv?'Balance':'Total'}</span><b class="num big">${fmt(isInv?t.balance:t.total,1)}</b></div>
       <div><span class="label">${isInv?'Due':'Valid until'}</span><b>${isInv?fdate(d.due):(d.validUntil?fdate(d.validUntil):'—')}</b></div>
-      <p class="dp-trail">${trail}</p>
     </section>
+    ${activityCard(d, coll)}
     ${conv?`<div class="note ok">This estimate was converted to invoice <b>${esc(conv.number)}</b>.</div>`:''}
     ${!isInv && d.sign?.name ? `<section class="card signed"><div><span class="pill ok">Signed</span></div>${d.sign.image?`<img src="${esc(d.sign.image)}" alt="Signature of ${esc(d.sign.name)}">`:''}<div class="signed-t"><b>${esc(d.sign.name)}</b><span class="muted">Signed on ${fdate(d.sign.at)}${d.sign.ip?' · IP '+esc(d.sign.ip):''}</span></div>${d.projectId && S.projects[d.projectId]?`<button class="btn sm" style="margin-left:auto" data-open="projects:${d.projectId}">View project ${esc(pnum(S.projects[d.projectId]))}</button>`:''}</section>` : ''}
     ${!isInv && (d.plan||[]).length ? (() => { const pr = planRows(d); return `<section class="card lcard"><div class="lcard-h"><h3>Payment plan</h3><span class="muted" style="font-size:13px">${planStatus(pr)}</span></div>${pr.rows.map((r,i)=>{ const inv = r.invoiceId && S.invoices[r.invoiceId]; const st2 = inv && invStatus(inv); return `<div class="lrow static"><span class="lrow-m"><b>${i+1}. ${esc(r.label||'Payment '+(i+1))}${r.kind==='%'?` · ${N(r.value)}%`:''}</b><small>${esc(r.whenText||'')}</small></span>${inv?`<span class="pill ${st2[1]}">${st2[0]}</span>`:''}<b class="num">${fmt(r.amount,1)}</b>${inv?`<button class="btn sm" data-open="invoices:${inv.id}">View invoice</button>`:''}</div>`; }).join('')}</section>`; })() : ''}
@@ -3525,8 +3542,8 @@ function vDocs(kind){
     <div class="tabbar-in"><div class="tabs" role="tablist">${tabs.map(([k,l,f])=>`<button role="tab" aria-selected="${S[key]===k}" data-act="doc-tab" data-key="${key}" data-v="${k}">${l} <span class="cnt">${all.filter(f).length}</span></button>`).join('')}</div>
       <label class="search"><span hidden>Search</span>${I.search}<input class="in plain" id="docq" placeholder="Search client or number" value="${esc(S.docQ||'')}"></label></div>
     ${rows.length? `<div class="tbl-wrap"><table>
-    <thead><tr><th>Status</th><th>${isInv?'Due':'Date'}</th><th>Name</th><th>Client</th><th class="n">${isInv?'Balance':'Amount'}</th><th class="n">Total</th><th></th></tr></thead>
-    <tbody>${rows.map(d=>{const t=docTotals(d); const s=docStatus(d,kind); return `<tr class="click" data-open="${kind}:${d.id}"><td><span class="pill ${s[1]}">${s[0]}</span>${viewPill(d)}${isInv?'':replyPill(d)}</td><td>${fdate(isInv?(d.due||d.date):d.date)}</td><td class="docname-cell"><b>${esc(docName(d,kind))}</b><div class="muted" style="font-size:12px">${esc(d.number)}</div></td><td>${esc(clientName(d.clientId)||'—')}</td><td class="n"><b>${fmt(isInv?t.balance:t.total,1)}</b></td><td class="n muted">${fmt(t.total,1)}</td><td class="n"><span class="row-acts">${action(d)}<button class="icon-btn" data-act="row-del-ask" data-id="${d.id}" title="Delete" aria-label="Delete ${esc(d.number)}">${I.trash}</button></span></td></tr>`}).join('')}</tbody></table></div>`
+    <thead><tr><th>Status</th><th>${isInv?'Due':'Date'}</th><th>Name</th><th>Client</th><th>Client activity</th><th class="n">${isInv?'Balance':'Amount'}</th>${isInv?'<th class="n">Total</th>':''}<th></th></tr></thead>
+    <tbody>${rows.map(d=>{const t=docTotals(d); const s=docStatus(d,kind); return `<tr class="click" data-open="${kind}:${d.id}"><td><span class="pill ${s[1]}">${s[0]}</span></td><td style="white-space:nowrap">${fdate(isInv?(d.due||d.date):d.date)}</td><td class="docname-cell"><b>${esc(docName(d,kind))}</b><div class="muted" style="font-size:12px">${esc(d.number)}</div></td><td>${esc(clientName(d.clientId)||'—')}</td><td class="ac-cell">${activityCell(d, kind)}</td><td class="n"><b>${fmt(isInv?t.balance:t.total,1)}</b></td>${isInv?`<td class="n muted">${fmt(t.total,1)}</td>`:''}<td class="n"><span class="row-acts">${action(d)}<button class="icon-btn" data-act="row-del-ask" data-id="${d.id}" title="Delete" aria-label="Delete ${esc(d.number)}">${I.trash}</button></span></td></tr>`}).join('')}</tbody></table></div>`
     : `<div class="empty"><h3>${all.length?'Nothing in this tab':(isInv?'No invoices yet':'No estimates yet')}</h3><span>${isInv?'Create an invoice or convert an accepted estimate. When you send it, your client receives the PDF and the payment button.':'Create an estimate, email it, and convert it to an invoice once it is accepted.'}</span>${all.length?'':`<button class="btn primary" data-act="${isInv?'new-inv':'new-est'}">${I.plus} ${isInv?'Create invoice':'Create estimate'}</button>`}</div>`}
   </section>`}`;
 }
@@ -3754,6 +3771,40 @@ function viewLine(d){
   const v = S.views[d.id]; if (!d.sentAt || !window.claude?.standalone) return '';
   if (!v || (!v.count && !v.payClicks)) return 'Not opened yet';
   return [v.count ? `Viewed ${ftime(v.last)}${v.count>1?` · ${v.count} times`:''}` : '', v.payClicks ? `Opened the payment page ${ftime(v.lastPayClick)}` : ''].filter(Boolean).join(' · ');
+}
+/* What the client has done with a document, said plainly: sent, opened (and when), replied, signed */
+const agoTxt = iso => { const ms = Date.now() - new Date(iso).getTime(); if (!(ms >= 0)) return ''; const dd = Math.floor(ms/86400000); if (dd >= 1) return dd===1 ? 'yesterday' : `${dd} days ago`; const h = Math.floor(ms/3600000); if (h >= 1) return `${h} hour${h===1?'':'s'} ago`; const m = Math.floor(ms/60000); return m >= 1 ? `${m} min ago` : 'just now'; };
+function docActivity(d, coll){
+  const isInv = coll==='invoices', v = S.views[d.id] || {}, tracked = !!window.claude?.standalone, out = [];
+  out.push(d.sentAt ? {k:'sent', tone:'ok', label:'Sent', text: d.sentTo ? `to ${d.sentTo}` : 'marked as sent', at:d.sentAt} : {k:'sent', tone:'muted', label:'Not sent yet', text:'The client has not received it.'});
+  if (d.sentAt && tracked){
+    if (v.count) out.push({k:'view', tone:'ok', label:'Viewed', text:`${v.count===1?'Opened once':`Opened ${v.count} times`}${v.first && v.count>1 ? ` · first time ${ftime(v.first)}` : ''}`, at:v.last});
+    else out.push({k:'view', tone:'warn', label:'Not opened yet', text:`Sent ${agoTxt(d.sentAt)}. This updates when the client opens the email${isInv?'':' or the page to sign'}.`});
+    if (isInv && v.payClicks) out.push({k:'pay', tone:'ok', label:'Opened the payment page', text: v.payClicks===1 ? 'Tapped Pay Now once' : `Tapped Pay Now ${v.payClicks} times`, at:v.lastPayClick});
+  }
+  if (isInv){ const r = d.reminders||[]; if (r.length) out.push({k:'rem', tone:'info', label: r.length===1 ? 'Reminder sent' : `${r.length} reminders sent`, text:`to ${r[r.length-1].to||'the client'}`, at:r[r.length-1].at}); }
+  else {
+    const rs = (d.replies||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+    if (rs.length){ const r = rs[0]; out.push({k:'reply', tone: r.unread ? 'warn' : 'info', label:(REPLY_LBL[r.type]?.[0] || 'Replied') + (r.unread ? ' · new' : ''), text:(r.snippet||'').slice(0,140) || `${rs.length} repl${rs.length===1?'y':'ies'} by email`, at:r.at}); }
+    else if (d.sentAt) out.push({k:'reply', tone:'muted', label:'No reply yet', text:'Replies to the email show up here automatically.'});
+    const st = estStatus(d)[0];
+    if (d.sign?.name) out.push({k:'sign', tone:'ok', label:'Signed', text:`by ${d.sign.name}`, at:d.sign.at});
+    else if (st==='Convertido') out.push({k:'resp', tone:'ok', label:'Accepted', text:'Converted to an invoice'});
+    else if (st==='Aceptado') out.push({k:'resp', tone:'ok', label:'Accepted', text: d.acceptedBy ? `by ${d.acceptedBy}` : 'Marked as accepted', at:d.acceptedAt||''});
+    else if (st==='No aceptado') out.push({k:'resp', tone:'bad', label:'Not accepted', text: d.declineReason || 'Archived', at:d.declinedAt||''});
+  }
+  return out;
+}
+function activityCard(d, coll){
+  const rows = docActivity(d, coll);
+  return `<section class="card act"><div class="act-h">Activity</div>${rows.map(r=>`<div class="act-row ${r.tone}"><i></i><div><b>${esc(r.label)}</b><span>${esc(r.text||'')}</span></div><time>${r.at ? `${ftime(r.at)}<small>${agoTxt(r.at)}</small>` : ''}</time></div>`).join('')}</section>`;
+}
+function activityCell(d, coll){
+  const rows = docActivity(d, coll); const pick = k => rows.find(r=>r.k===k);
+  const main = pick('sign') || pick('resp') || (pick('reply')?.at ? pick('reply') : null) || pick('pay') || pick('view') || pick('sent');
+  const second = main && main.k!=='view' && pick('view') && ['sign','resp','reply'].includes(main.k) ? pick('view') : null;
+  const line = r => `<span class="ac-l ${r.tone}"><i></i>${esc(r.label)}${r.at ? ` <em>${ftime(r.at)}</em>` : ''}</span>`;
+  return main ? line(main) + (second ? line(second) : '') : '';
 }
 function viewPill(d){ const v = S.views[d.id]; return v && (v.count || v.payClicks) ? ` <span class="pill ok" title="${esc(viewLine(d))}">Viewed</span>` : ''; }
 async function ensureShare(d){
