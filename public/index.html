@@ -494,6 +494,19 @@ details.menu > summary::-webkit-details-marker{display:none}
 .dp-dep{padding:12px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:flex-end}
 .dp-notes{padding:18px 22px}
 .dp-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:18px}
+.dp-trail{grid-column:1/-1;margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-3)}
+.dp-trail .seen{color:var(--ok);font-weight:600}
+.dp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 16px}
+.dp-bar .btn{min-height:40px;padding:0 16px;font-size:14px}
+.dp-bar .btn svg{width:16px;height:16px}
+.btn.danger{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
+.btn.danger:hover{background:var(--bad-soft)}
+.dp-link{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.dp-link > span{display:flex;gap:6px;align-items:center;flex:1;min-width:200px}
+.dp-link > span svg{width:15px;height:15px}
+.dp-linkopt{flex-basis:100%}
+.dp-linkopt > div{display:flex;flex-direction:column;gap:8px;padding-top:8px}
+.lcard .payline{padding:10px 18px;border-top:1px solid var(--line)}
 .dp-sum > div{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .dp-sum .big{font-family:var(--f-display);font-size:22px}
 @media (max-width:640px){.dp-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1087,6 +1100,7 @@ const LOGO_PDF = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJCh
 
 /* ---------- Icons ---------- */
 const I = {
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15 7"/></svg>',
   panel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
   board:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>',
@@ -1864,7 +1878,7 @@ function drProject(p){
         <label class="mini"><span>Month</span><select class="in" data-k="month">${monthOptions(p.month)}</select></label>
         <span class="pj-who">${esc([clientName(p.clientId)||p.owner, p.location].filter(Boolean).join(' · '))}</span>
       </div>
-      <div class="tools"><button class="btn sm ghost" data-act="${p.archived?'proj-restore':'proj-archive'}">${p.archived?'Restore project':'Archive'}</button><button class="btn sm" data-act="est-from-project">${I.est} Estimate</button><button class="btn sm" data-act="inv-from-project">${I.inv} Invoice</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'':'primary'}" data-act="proj-pay" data-pjbtn="pay">${I.plus} Record payment</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'primary':''}" data-act="proj-final" data-pjbtn="final">${c.price>0 && c.falta<=0.004 && c.cobrado>0?'Final receipt':'Receipt'}</button></div>
+      <div class="tools"><details class="menu"><summary class="btn sm">More ▾</summary><div class="menu-list right"><button data-act="est-from-project">New estimate</button><button data-act="${p.archived?'proj-restore':'proj-archive'}">${p.archived?'Restore project':'Archive project'}</button><button class="danger" data-act="proj-del-ask">Delete project</button></div></details><button class="btn sm" data-act="inv-from-project">${I.inv} Invoice</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'':'primary'}" data-act="proj-pay" data-pjbtn="pay">${I.plus} Record payment</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'primary':''}" data-act="proj-final" data-pjbtn="final">${c.price>0 && c.falta<=0.004 && c.cobrado>0?'Final receipt':'Receipt'}</button></div>
     </div>
     ${p.archived ? `<div class="note">This project is archived${p.archivedAt?' since '+fdate(p.archivedAt):''}. It still counts in your totals and reports.</div>` : ''}
     <div class="tabs pj-tabs" role="tablist">${TABS.map(([k,l,n])=>`<button role="tab" aria-selected="${tab===k}" data-act="pj-tab" data-v="${k}">${l}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</div>
@@ -2362,8 +2376,10 @@ async function act(name, el){
     }
     case 'row-del': { o[el.dataset.list].splice(+el.dataset.i,1); if (coll==='invoices' && el.dataset.list==='payments') syncInvoicePayments(o); persist(coll,o,true); return renderDrawer(); }
     case 'del-ask': S.drawer.confirm = true; return renderDrawer();
+    case 'proj-del-ask': return openModal('Delete project', `<p>Delete <b>${esc(o.name)}</b> permanently? Its payments, subcontractors, purchases and notes are deleted with it. This cannot be undone.</p>`, `<button class="btn" data-act="modal-close">Cancel</button><button class="btn danger" data-act="del-yes">${I.trash} Delete project</button>`);
     case 'del-no': S.drawer.confirm = false; return renderDrawer();
     case 'del-yes': {
+      if (!$('#modal').hidden) closeModal();
       const {coll:c,id} = S.drawer;
       if (c==='invoices' && o.projectId){ o.payments=[]; syncInvoicePayments(o); }
       if (c==='expenses' && o.receiptId) S.assets?.delete(o.receiptId).catch(()=>{});
@@ -3237,24 +3253,38 @@ function refreshDocTotals(d){
 function docView(d, coll, isInv){
   const t = docTotals(d); const s = docStatus(d, coll); const cl = S.clients[d.clientId];
   const conv = !isInv && d.convertedTo && S.invoices[d.convertedTo];
-  const primary = isInv ? (t.total>0 ? `<button class="btn primary" data-act="email-doc">${I.send} Send</button>` : '')
-    : (conv ? `<button class="btn primary" data-act="open-inv" data-id="${conv.id}">View invoice ${esc(conv.number)}</button>` : `<button class="btn primary" data-act="est-to-inv">Convert to invoice</button>`);
-  const more = `<details class="menu"><summary class="btn">More actions ▾</summary><div class="menu-list right">
-    <button data-act="email-doc">Send by email</button><button data-act="pdf">Export PDF</button><button data-act="duplicate">Duplicate</button>${isInv?'':'<button data-act="tpl-save-ask">Save as template</button>'}
-    ${!d.sentAt?`<button data-act="mark-sent">Mark as sent</button>`:''}${!isInv && !d.projectId?`<button data-act="est-to-project">Create project</button>`:''}
-    ${!isInv && !conv ? (d.status==='Rechazado' ? `<button data-act="est-reopen">Reopen estimate</button>` : `<button data-act="est-decline-ask">Client declined (archive)</button>`) : ''}
-    <button class="danger" data-act="doc-del-ask">Delete</button></div></details>`;
+  const unpaid = isInv && t.total>0 && t.balance>0.004; const remindable = unpaid && d.sentAt;
+  const pays = d.payments||[]; const hasLink = payLinks(d).some(l=>l.url);
+  // one bar with the actions that matter; everything occasional goes under "More"
+  const bar = [
+    remindable ? `<button class="btn primary" data-act="remind">${I.send} Send reminder</button>` : `<button class="btn primary" data-act="email-doc">${I.send} Send</button>`,
+    unpaid ? `<button class="btn" data-act="record-pay">${I.plus} Record payment</button>` : '',
+    !isInv ? (conv ? `<button class="btn" data-act="open-inv" data-id="${conv.id}">${I.inv} View invoice</button>` : `<button class="btn" data-act="est-to-inv">${I.inv} Convert to invoice</button>`) : '',
+    !isInv ? (d.projectId && S.projects[d.projectId] ? `<button class="btn" data-open="projects:${d.projectId}">${I.board} Open project</button>` : `<button class="btn" data-act="est-to-project">${I.board} Create project</button>`) : '',
+    `<button class="btn" data-act="doc-edit">${I.edit} Edit</button>`,
+    `<button class="btn danger" data-act="doc-del-ask">${I.trash} Delete</button>`,
+    `<details class="menu"><summary class="btn">More ▾</summary><div class="menu-list right">
+      ${remindable?`<button data-act="email-doc">Send the invoice again</button>`:''}
+      <button data-act="preview">Preview</button><button data-act="pdf">Download PDF</button><button data-act="duplicate">Duplicate</button>
+      ${isInv?'':`<button data-act="tpl-save-ask">Save as template</button>`}
+      ${!d.sentAt?`<button data-act="mark-sent">Mark as sent</button>`:''}
+      ${!isInv && !conv ? (d.status==='Rechazado' ? `<button data-act="est-reopen">Reopen estimate</button>` : `${d.status==='Aceptado'?'':`<button data-act="est-mark" data-v="Aceptado">Mark as accepted</button>`}<button data-act="est-decline-ask">Client declined (archive)</button>`) : ''}
+    </div></details>`].filter(Boolean).join('');
+  // one quiet line that says where the document stands
   const sentLine = d.sentAt ? `${d.sentTo?'Sent to '+esc(d.sentTo):'Marked as sent'} on ${fdate(d.sentAt)}` : 'Not sent yet';
-  const pays = d.payments||[];
+  const resp = !isInv ? (s[0]==='Convertido'?'Accepted and converted to invoice':s[0]==='Aceptado'?(d.acceptedBy?`Accepted by ${esc(d.acceptedBy)} on ${fdate(d.acceptedAt)}`:'Accepted'):s[0]==='No aceptado'?`Not accepted${d.declinedAt?' on '+fdate(d.declinedAt):''}${d.declineReason?' · '+esc(d.declineReason):''}`:'') : '';
+  const trail = [sentLine, viewLine(d) ? `<span class="${S.views[d.id]?.count||S.views[d.id]?.payClicks?'seen':''}">${esc(viewLine(d))}</span>` : '', isInv && remindLine(d) ? esc(remindLine(d)) : '', resp].filter(Boolean).join(' · ');
   return `
   <div class="docpage">
     <button class="linkbtn back" data-act="doc-back">${I.left} ${isInv?'Invoices':'Estimates'}</button>
-    <div class="head dp-headline"><div><h1>${esc(docName(d,coll))}</h1><p>${isInv?'Invoice':'Estimate'} ${esc(d.number)}${cl?' · '+esc(cl.name):''}</p></div><div class="tools">${primary}${isInv ? '' : (d.projectId && S.projects[d.projectId] ? `<button class="btn" data-open="projects:${d.projectId}">${I.board} Open project</button>` : `<button class="btn" data-act="est-to-project">${I.board} Create project</button>`)}<button class="btn" data-act="doc-edit">Edit</button>${more}</div></div>
+    <div class="head dp-headline"><div><h1>${esc(docName(d,coll))}</h1><p>${isInv?'Invoice':'Estimate'} ${esc(d.number)}${cl?' · '+esc(cl.name):''}</p></div></div>
+    <div class="dp-bar">${bar}</div>
     <section class="card dp-sum">
       <div><span class="label">Status</span><span class="pill ${s[1]}">${s[0]}</span></div>
       <div><span class="label">Client</span>${cl?`<button class="linkbtn" data-act="edit-client" data-id="${cl.id}">${esc(cl.name)}</button>`:'<span class="muted">No client</span>'}</div>
       <div><span class="label">${isInv?'Balance':'Total'}</span><b class="num big">${fmt(isInv?t.balance:t.total,1)}</b></div>
       <div><span class="label">${isInv?'Due':'Valid until'}</span><b>${isInv?fdate(d.due):(d.validUntil?fdate(d.validUntil):'—')}</b></div>
+      <p class="dp-trail">${trail}</p>
     </section>
     ${conv?`<div class="note ok">This estimate was converted to invoice <b>${esc(conv.number)}</b>.</div>`:''}
     ${!isInv && d.sign?.name ? `<section class="card signed"><div><span class="pill ok">Signed</span></div>${d.sign.image?`<img src="${esc(d.sign.image)}" alt="Signature of ${esc(d.sign.name)}">`:''}<div class="signed-t"><b>${esc(d.sign.name)}</b><span class="muted">Signed on ${fdate(d.sign.at)}${d.sign.ip?' · IP '+esc(d.sign.ip):''}</span></div>${d.projectId && S.projects[d.projectId]?`<button class="btn sm" style="margin-left:auto" data-open="projects:${d.projectId}">View project ${esc(pnum(S.projects[d.projectId]))}</button>`:''}</section>` : ''}
@@ -3264,18 +3294,13 @@ function docView(d, coll, isInv){
     ${!isInv ? repliesCard(d) : ''}
     ${(d.files||[]).length ? `<section class="card replies"><div class="sec-h"><h3>Attached documents</h3><span class="muted" style="font-size:12px">Only for you, not sent to the client</span></div><div class="aifiles">${d.files.map(f=>`<a class="fchip" href="/_blob/${esc(f.id)}" target="_blank" rel="noopener">${f.type==='application/pdf'?'PDF':'IMG'}<b>${esc(f.name)}</b></a>`).join('')}</div></section>` : ''}
     ${isInv && d.fromEstimate && S.estimates[d.fromEstimate] ? `<div class="note">Created from estimate <button class="linkbtn" data-act="open-est" data-id="${d.fromEstimate}">${esc(S.estimates[d.fromEstimate].number)}</button></div>`:''}
-    <div class="steps">
-      <section class="card step"><div class="step-i">1</div><div class="step-b"><h3>Create</h3><p class="muted">Created on ${fdate(d.createdAt||d.date)}</p></div><button class="btn sm" data-act="doc-edit">Edit ${docLabel(coll)}</button></section>
-      <section class="card step"><div class="step-i">2</div><div class="step-b"><h3>Send</h3><p class="muted">${sentLine}</p>${viewLine(d)?`<p class="viewline ${S.views[d.id]?.count||S.views[d.id]?.payClicks?'seen':''}">${I.eye} ${esc(viewLine(d))}</p>`:''}${isInv && remindLine(d)?`<p class="viewline">${esc(remindLine(d))}</p>`:''}</div><div class="tools">${isInv && d.sentAt && t.balance>0.004 && t.total>0?`<button class="btn sm primary" data-act="remind">Send reminder</button>`:''}<button class="btn sm ${d.sentAt?'':'primary'}" data-act="email-doc">${'Send '+docLabel(coll)}</button>${!d.sentAt && !isInv?`<button class="btn sm ghost" data-act="mark-sent">Mark as sent</button>`:''}</div></section>
-      ${isInv ? `<section class="card step col"><div style="display:flex;gap:14px;align-items:flex-start;width:100%;flex-wrap:wrap"><div class="step-i">3</div><div class="step-b"><h3>Collect</h3><p class="muted">Balance ${fmt(t.balance,1)} of ${fmt(t.total,1)}</p></div>${t.balance>0.004?'':'<span class="pill ok">Paid</span>'}</div>
-          ${pays.length?`<div class="rows" style="width:100%">${pays.map((p,i)=>`<div class="payline"><span>${fdate(p.date)}</span><span class="muted">${esc(p.method||'')}</span><b class="num">${fmt(p.amount,1)}</b><button class="btn sm ghost" data-act="pay-receipt" data-i="${i}" title="${p.receiptAt?'Sent to '+esc(p.receiptTo||'')+' on '+fdate(p.receiptAt)+'. Tap to send it again.':'Email a receipt for this payment'}">${p.receiptAt?'Receipt sent':'Send receipt'}</button><button class="icon-btn" data-act="row-del" data-list="payments" data-i="${i}" aria-label="Remove payment">${I.x}</button></div>`).join('')}</div>`:''}
-          <div style="width:100%;display:flex;flex-direction:column;gap:8px">${field('Commas payment link for this invoice','payLink',d.payLink,'url')}
-          <div class="dr-actions">${S.commas && t.balance>0.5?`<button class="btn sm primary" data-act="commas-link">${I.link} ${d.payLink?'Create new link':'Create payment link'}</button>`:''}<a class="btn sm" href="https://fanbasis.com" target="_blank" rel="noopener">${I.link} Open Commas</a><button class="btn sm" data-act="copy-amt">Copy amount: ${fmt(dueNow(d),1)}</button><button class="btn sm" data-act="copy-pay">Copy link</button><button class="btn sm" data-act="copy-paymsg">Copy message for WhatsApp</button></div>
-          ${payLinks(d).some(l=>l.url)?`<span class="note ok" style="font-size:12px">${I.link} The email and PDF include the payment button.</span>`:`<span class="note warn" style="font-size:12px">Payment link missing: create one in Commas for ${fmt(dueNow(d),1)} and paste it above before sending.</span>`}</div></section>`
-      : `<section class="card step"><div class="step-i">3</div><div class="step-b"><h3>Client response</h3><p class="muted">${s[0]==='Convertido'?'Accepted and converted to invoice':s[0]==='Aceptado'?(d.acceptedBy?`Accepted by ${esc(d.acceptedBy)} by email on ${fdate(d.acceptedAt)}`:'Aceptado'):s[0]==='No aceptado'?`Not accepted${d.declinedAt?' on '+fdate(d.declinedAt):''} · archived${d.declineReason?' · '+esc(d.declineReason):''}`:(d.sentAt?'Waiting for a response. If the client replies by email, it shows up here automatically.':'Waiting for a response')}</p></div><div class="tools">${conv?'': d.status==='Rechazado' ? `<button class="btn sm" data-act="est-reopen">Reopen</button>` : `<button class="btn sm" data-act="est-mark" data-v="Aceptado">Mark accepted</button><button class="btn sm" data-act="est-decline-ask">Declined · archive</button>`}</div></section>`}
-    </div>
+    ${isInv && (pays.length || unpaid) ? `<section class="card lcard"><div class="lcard-h"><h3>Payments</h3><span class="muted" style="font-size:13px">${unpaid?`Balance ${fmt(t.balance,1)} of ${fmt(t.total,1)}`:'Paid in full'}</span></div>
+        ${pays.map((p,i)=>`<div class="payline"><span>${fdate(p.date)}</span><span class="muted">${esc(methodEn(p.method))}</span><b class="num">${fmt(p.amount,1)}</b><button class="btn sm ghost" data-act="pay-receipt" data-i="${i}" title="${p.receiptAt?'Sent to '+esc(p.receiptTo||'')+' on '+fdate(p.receiptAt)+'. Tap to send it again.':'Email a receipt for this payment'}">${p.receiptAt?'Receipt sent':'Send receipt'}</button><button class="icon-btn" data-act="row-del" data-list="payments" data-i="${i}" aria-label="Remove payment">${I.x}</button></div>`).join('') || `<div class="lempty">No payments yet.</div>`}
+        ${unpaid ? `<div class="dp-link"><span>${I.link} ${hasLink ? 'Payment link ready. It goes in the email and the PDF.' : (S.commas ? 'The payment link is created automatically when you send.' : 'No online payment link on this invoice.')}</span>${hasLink?`<button class="btn sm" data-act="copy-pay">Copy link</button>`:''}
+          <details class="dp-linkopt"><summary class="linkbtn muted-l">Payment link options</summary><div>${field('Payment link for this invoice','payLink',d.payLink,'url')}
+            <div class="dr-actions">${S.commas && t.balance>0.5?`<button class="btn sm" data-act="commas-link">${d.payLink?'Create a new link':'Create the link now'}</button>`:''}<button class="btn sm" data-act="copy-amt">Copy amount: ${fmt(dueNow(d),1)}</button><button class="btn sm" data-act="copy-paymsg">Copy message for WhatsApp</button></div></div></details></div>` : ''}
+      </section>` : ''}
     <div class="paper">${paperHTML(d, coll)}</div>
-    <div class="doc-danger"><button class="btn ghost danger" data-act="doc-del-ask">${I.trash} Delete ${docLabel(coll)}</button></div>
   </div>`;
 }
 /* Custom dropdown for address fields: our own list instead of the browser's plain one */
@@ -3443,25 +3468,25 @@ function vDocs(kind){
     const paidInv = all.filter(d=>st(d)==='Pagada' && (d.payments||[]).length);
     const days = paidInv.map(d=>{ const last = (d.payments||[]).map(p=>p.date).filter(Boolean).sort().pop(); return last ? (new Date(last)-new Date(d.date))/86400000 : null; }).filter(v=>v!=null && v>=0);
     const thisM = curMonth(); const paidM = all.reduce((a,d)=>a+(d.payments||[]).filter(p=>monthOf(p.date)===thisM).reduce((b,p)=>b+N(p.amount),0),0);
-    tiles = `<div class="card tile ${overdue?'alert':''}"><span class="label">Overdue</span><strong class="num">${fmt(overdue,1)}</strong><small>Invoices past their due date</small></div>
-      <div class="card tile"><span class="label">Due in the next 30 days</span><strong class="num">${fmt(due30,1)}</strong><small>To collect soon</small></div>
-      <div class="card tile"><span class="label">Average time to pay</span><strong class="num">${days.length?Math.round(days.reduce((a,b)=>a+b,0)/days.length)+' days':'—'}</strong><small>From invoice date to payment</small></div>
+    tiles = `<div class="card tile ${overdue?'alert':''}"><span class="label">Overdue</span><strong class="num">${fmt(overdue,1)}</strong></div>
+      <div class="card tile"><span class="label">Due in the next 30 days</span><strong class="num">${fmt(due30,1)}</strong></div>
+      <div class="card tile"><span class="label">Average time to pay</span><strong class="num">${days.length?Math.round(days.reduce((a,b)=>a+b,0)/days.length)+' days':'—'}</strong></div>
       <div class="card tile"><span class="label">Collected this month</span><strong class="num">${fmt(paidM,1)}</strong><small>${monthLabel(thisM)}</small></div>`;
   } else {
     const sumT = f => all.filter(f).reduce((a,d)=>a+docTotals(d).total,0);
-    tiles = `<div class="card tile"><span class="label">Awaiting response</span><strong class="num">${fmt(sumT(d=>st(d)==='Enviado'),1)}</strong><small>Estimates sent</small></div>
-      <div class="card tile"><span class="label">Accepted</span><strong class="num">${fmt(sumT(d=>st(d)==='Aceptado'),1)}</strong><small>Not yet converted to invoices</small></div>
-      <div class="card tile"><span class="label">Converted</span><strong class="num">${fmt(sumT(d=>st(d)==='Convertido'),1)}</strong><small>Already invoiced</small></div>
-      <div class="card tile"><span class="label">Drafts</span><strong class="num">${all.filter(d=>st(d)==='Borrador').length}</strong><small>Not sent</small></div>`;
+    tiles = `<div class="card tile"><span class="label">Awaiting response</span><strong class="num">${fmt(sumT(d=>st(d)==='Enviado'),1)}</strong></div>
+      <div class="card tile"><span class="label">Accepted</span><strong class="num">${fmt(sumT(d=>st(d)==='Aceptado'),1)}</strong></div>
+      <div class="card tile"><span class="label">Converted</span><strong class="num">${fmt(sumT(d=>st(d)==='Convertido'),1)}</strong></div>
+      <div class="card tile"><span class="label">Drafts</span><strong class="num">${all.filter(d=>st(d)==='Borrador').length}</strong></div>`;
   }
   const action = d => {
     const s = st(d);
-    if (isInv) return s==='Borrador' ? `<button class="btn sm" data-act="row-send" data-id="${d.id}">Send</button>` : s!=='Pagada' ? `${d.sentAt?`<button class="btn sm ghost" data-act="remind" data-id="${d.id}">Remind</button>`:''}<button class="btn sm" data-act="row-pay" data-id="${d.id}">Record payment</button>` : `<span class="muted" style="font-size:12px">Paid</span>`;
+    if (isInv) return s==='Borrador' ? `<button class="btn sm" data-act="row-send" data-id="${d.id}">Send</button>` : s!=='Pagada' ? `<button class="btn sm" data-act="row-pay" data-id="${d.id}">Record payment</button>` : `<span class="muted" style="font-size:12px">Paid</span>`;
     return s==='Convertido' ? `<button class="btn sm ghost" data-open="invoices:${d.convertedTo}">View invoice</button>` : s==='Borrador' ? `<button class="btn sm" data-act="row-send" data-id="${d.id}">Send</button>` : s==='No aceptado' ? `<span class="muted" style="font-size:12px">Archived</span>` : `<button class="btn sm" data-act="row-convert" data-id="${d.id}">Convert to invoice</button>`;
   };
   return `
-  <div class="head"><div><h1>${isInv?'Invoices':'Estimates'}</h1><p>${isInv?'Create, send and collect on your invoices.':'Quote jobs and convert them to invoices in one click.'}</p></div>
-    <div class="tools">${isInv?`${unpaidSent().length?`<button class="btn" data-act="reminders">Reminders <span class="cnt">${unpaidSent().length}</span></button>`:''}<button class="btn" data-act="quick-new">Quick service</button>`:''}<button class="btn primary" data-act="${isInv?'new-inv':'new-est'}">${I.plus} ${isInv?'Create invoice':'New estimate'}</button></div></div>
+  <div class="head"><div><h1>${isInv?'Invoices':'Estimates'}</h1></div>
+    <div class="tools">${isInv?`${unpaidSent().length?`<button class="btn" data-act="reminders">Reminders <span class="cnt">${unpaidSent().length}</span></button>`:''}`:''}<button class="btn primary" data-act="${isInv?'new-inv':'new-est'}">${I.plus} ${isInv?'Create invoice':'New estimate'}</button></div></div>
   ${loading()? loadingBlock(isInv?'your invoices':'your estimates') : `
   <div class="grid g4">${tiles}</div>
   <section class="card">
