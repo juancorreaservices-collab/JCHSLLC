@@ -2182,6 +2182,7 @@ async function act(name, el){
     case 'pn-check': { (o.projChecked ||= {})[el.dataset.key] = el.checked ? '1' : ''; if (!el.checked) delete o.projChecked[el.dataset.key]; persist(coll, o); renderDocNow(); return; }
     case 'pn-add': { const it = projNoteItems(S.projects[o.projectId]).find(x=>x.k===el.dataset.key); if (!it) return; const blank = (o.items||[]).findIndex(r=>!(r.desc||'').trim() && !N(r.rate)); const row = {area:'', desc:it.t, qty:1, rate: it.amount || ''}; if (blank>=0) o.items[blank] = row; else (o.items ||= []).push(row); (o.projChecked ||= {})[it.k] = '1'; persist(coll, o); renderDocNow(); toast(it.amount ? 'Added to the invoice with its price.' : 'Added to the invoice. Set its price.'); return; }
     case 'pn-save-anyway': if (S.doc){ S.doc.notesOk = true; closeModal(); return saveDoc(); } return;
+    case 'dict-lang': { if (AI.listening){ toast('Stop dictating first, then change the language.'); return; } const nv = window.kuadraDictLang(window.kuadraDictLang()==='en-US' ? 'es-US' : 'en-US'); document.querySelectorAll('.dlang').forEach(b => b.textContent = 'Speaking: ' + (nv==='en-US'?'English':'Español')); toast(nv==='en-US' ? 'Dictation now listens for English.' : 'El dictado ahora escucha español.'); return; }
     case 'item-mic': return itemMicStart(el.dataset.i);
     case 'ai-mic': {
       if (!AI.dict) return;
@@ -2781,7 +2782,7 @@ function aiBox(d, coll){
       <textarea class="in plain" id="ai-how" rows="2" placeholder="Optional: how you want this one written. E.g. Add an HOA compliance section, no exclusions, call it REVISED ESTIMATE.">${esc(S.doc.aiHow||'')}</textarea>
       ${aiFilesHTML(d)}
       <div class="ai-actions">
-        ${AI.dict ? `<button class="btn" id="ai-mic" data-act="ai-mic">${I.mic} ${AI.listening?'Stop':'Dictate'}</button>` : ''}
+        ${AI.dict ? `<button class="btn" id="ai-mic" data-act="ai-mic">${I.mic} ${AI.listening?'Stop':'Dictate'}</button>${dictLangChip()}` : ''}
         <label class="btn" title="Photos or PDF of the job, notes on paper, inspections">${I.clip} Attach${n?` (${n})`:''}<input type="file" id="ai-file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" multiple hidden></label>
         <button class="btn primary" id="ai-go" data-act="ai-go">Write the scope of work</button>
         <button class="btn ghost" id="ai-stop" data-act="ai-stop" hidden>Stop</button>
@@ -2797,7 +2798,7 @@ function aiBox(d, coll){
       <textarea class="in plain" id="ai-in" rows="2" placeholder="Optional: client, address, prices or anything the photos do not show. You can dictate it in Spanish."></textarea>
       <div id="ai-partial" class="ai-partial"></div>
       <div class="ai-actions">
-        ${AI.dict ? `<button class="btn" id="ai-mic" data-act="ai-mic">${I.mic} ${AI.listening?'Stop':'Dictate'}</button>` : ''}
+        ${AI.dict ? `<button class="btn" id="ai-mic" data-act="ai-mic">${I.mic} ${AI.listening?'Stop':'Dictate'}</button>${dictLangChip()}` : ''}
         <button class="btn primary" id="ai-go" data-act="ai-go" ${n?'':'disabled'}>Generate estimate</button>
         <button class="btn ghost" id="ai-stop" data-act="ai-stop" hidden>Stop</button>
         <span id="ai-status" class="muted" style="font-size:13px">${n?'':'Add at least one photo'}</span>
@@ -2814,7 +2815,7 @@ function aiBox(d, coll){
     ${aiFilesHTML(d)}
     ${aiQsHTML()}
     <div class="ai-actions">
-      ${AI.dict ? `<button class="btn" id="ai-mic" data-act="ai-mic">${I.mic} ${AI.listening?'Stop':'Dictate'}</button>` : ''}
+      ${AI.dict ? `<button class="btn" id="ai-mic" data-act="ai-mic">${I.mic} ${AI.listening?'Stop':'Dictate'}</button>${dictLangChip()}` : ''}
       <label class="btn" title="Photos or PDF: paper invoices, receipts, inspections…">${I.clip} Attach<input type="file" id="ai-file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" multiple hidden></label>
       ${S.doc?.aiQ?.length ? `<button class="btn primary" id="ai-go" data-act="ai-answer">Answer and update</button><button class="btn ghost" data-act="ai-skip">Skip questions</button>`
         : `<button class="btn primary" id="ai-go" data-act="ai-go">${has?'Apply changes':'Generate '+(isInv?'invoice':'estimate')}</button>`}
@@ -2823,7 +2824,8 @@ function aiBox(d, coll){
     </div>
   </section>`;
 }
-const notesMic = () => AI.dict ? `<div class="notes-mic"><button type="button" class="btn sm micbtn" data-act="dictate-notes">${I.mic} Dictate</button><span class="ai-partial dictp"></span></div>` : '';
+const dictLangChip = () => window.kuadraDictLang ? `<button type="button" class="btn ghost sm dlang" data-act="dict-lang" title="Language you speak when dictating. Tap to change.">Speaking: ${window.kuadraDictLang()==='en-US'?'English':'Español'}</button>` : '';
+const notesMic = () => AI.dict ? `<div class="notes-mic"><button type="button" class="btn sm micbtn" data-act="dictate-notes">${I.mic} Dictate</button>${dictLangChip()}<span class="ai-partial dictp"></span></div>` : '';
 /* ---------- Documents for the AI (photos, PDFs) ---------- */
 AI.blobs = {}; AI.parsed = {};
 const docFiles = d => (d.files||[]).concat(S.doc?.memFiles||[]);

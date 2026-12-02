@@ -265,6 +265,9 @@
   }
 
   /* ---------- dictation: the browser's speech recognition ---------- */
+  // The browser cannot guess the spoken language, so it is a saved choice. Spanish is the default: that is how the owner dictates.
+  const dictLang = () => { try { return localStorage.getItem('kuadra.dictLang') === 'en-US' ? 'en-US' : 'es-US'; } catch (_) { return 'es-US'; } };
+  window.kuadraDictLang = v => { if (v) { try { localStorage.setItem('kuadra.dictLang', v === 'en-US' ? 'en-US' : 'es-US'); } catch (_) {} } return dictLang(); };
   function makeDictation() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
     const on = { partial: [], final: [], state: [] }; let rec = null, want = false;
@@ -275,7 +278,7 @@
       start() {
         return new Promise((ok, bad) => {
           if (want) return ok();
-          rec = new SR(); rec.lang = (navigator.language || '').startsWith('en') ? 'en-US' : 'es-US'; rec.continuous = true; rec.interimResults = true; want = true;
+          rec = new SR(); rec.lang = dictLang(); rec.continuous = true; rec.interimResults = true; want = true;
           let started = false;
           rec.onstart = () => { started = true; emit('state', { state: 'listening' }); ok(); };
           rec.onresult = ev => { let interim = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) emit('final', { text: r[0].transcript.trim() }); else interim += r[0].transcript; } emit('partial', { text: interim }); };
