@@ -728,6 +728,7 @@ button.lrow:hover{background:var(--surface-2)}
 .sub-pay b{text-align:right;color:var(--ink)}
 .sub-pay .icon-btn{width:24px;height:24px}
 .lg-two .ptr.r-buy{grid-template-columns:122px minmax(90px,1.2fr) minmax(80px,1fr) 84px minmax(60px,.7fr) 24px}
+.ptr.r-ext,.lg-two .ptr.r-ext{grid-template-columns:122px minmax(110px,1fr) 100px 24px}
 .ptr.r-hrs,.lg-two .ptr.r-hrs{grid-template-columns:122px 76px 96px minmax(90px,1fr) 24px}
 .ptr.r-hrs .calc,.ptr.r-hrs .r{text-align:right;font-variant-numeric:tabular-nums}
 .lg-two .ptr.r-pay{grid-template-columns:122px 92px minmax(80px,1fr) auto 24px}
@@ -1159,7 +1160,7 @@ const clientName = id => S.clients[id]?.name || '';
 
 /* ---------- Calculations (same rules as the Proyectos sheet) ---------- */
 function pc(p){
-  const price = N(p.price), down = N(p.down);
+  const basePrice = N(p.price), addOns = (p.extras||[]).reduce((a,x)=>a+N(x.amount),0), price = basePrice + addOns, down = N(p.down);
   const extra = (p.payments||[]).reduce((a,x)=>a+N(x.amount),0);
   const cobrado = down + extra;
   // receipts saved in Gastos and linked to this project count here too
@@ -1174,7 +1175,7 @@ function pc(p){
   const ganancia = price === 0 ? N(p.profitNote) : price - gastos;
   const tasks = (p.tasks||[]).filter(t=>t.text);
   const progress = p.status==='Completado' ? 1 : (tasks.length ? tasks.filter(t=>t.status==='Completado').length/tasks.length : 0);
-  return { price, down, extra, cobrado, falta: price - cobrado, pctCobrado: price>0 ? cobrado/price : 0,
+  return { basePrice, addOns, price, down, extra, cobrado, falta: price - cobrado, pctCobrado: price>0 ? cobrado/price : 0,
     compras, subCost, subPaid, subFalta: subCost-subPaid, supHours, supCost, gastos, ganancia, margen: price>0 ? ganancia/price : 0,
     efectivo: cobrado - compras - subPaid, progress };
 }
@@ -1722,7 +1723,7 @@ const hoursFmt = h => (Math.round(h*100)/100).toLocaleString('en-US') + (h===1 ?
 function projCalcs(p){
   const c = pc(p);
   return { ...c,
-    progressTxt: pct(c.progress), priceTxt: c.price?fmt(c.price,1):'—', hoursTxt: hoursFmt((p.hours||[]).reduce((a,x)=>a+N(x.hours),0)), extraTxt: fmt(c.extra,1), cobradoTxt: fmt(c.cobrado,1), faltaTxt: c.price?fmt(c.falta,1):'—', pctTxt: pct(c.pctCobrado),
+    progressTxt: pct(c.progress), priceTxt: c.price?fmt(c.price,1):'—', addOnsTxt: fmt(c.addOns,1), hoursTxt: hoursFmt((p.hours||[]).reduce((a,x)=>a+N(x.hours),0)), extraTxt: fmt(c.extra,1), cobradoTxt: fmt(c.cobrado,1), faltaTxt: c.price?fmt(c.falta,1):'—', pctTxt: pct(c.pctCobrado),
     supCostTxt: fmt(c.supCost,1), comprasTxt: fmt(c.compras,1), subCostTxt: fmt(c.subCost,1), subPaidTxt: fmt(c.subPaid,1), subFaltaTxt: fmt(c.subFalta,1), gastosTxt: fmt(c.gastos,1),
     gananciaTxt: fmt(c.ganancia,1), margenTxt: pct(c.margen), efectivoTxt: fmt(c.efectivo,1) };
 }
@@ -1770,13 +1771,22 @@ function drProject(p){
             ${lg('End date', inp('end','date'))}
           </section>
           <section class="card pj-card lg"><h3 class="lg-h">Client payments</h3>
-            ${lg('Price to client', inp('price','money','0'), 'Full price of the job')}
+            ${lg('Agreed price', inp('price','money','0'), 'The price you gave the client at the start')}
+            ${lg('+ Extras', cv('addOns'), 'Sum of the "Extras" table: things added during the job')}
+            ${lg('= Total price', cv('price'), 'Agreed price + extras', 'tot')}
             ${lg('Down payment', inp('down','money','0'))}
             ${lg('Down payment date', inp('downDate','date'))}
             ${lg('+ Additional payments', cv('extra'), 'Sum of the "Payments received" table')}
             ${lg('= Total collected', cv('cobrado'), 'Down payment + additional payments', 'tot')}
             ${lg('Balance due', cv('falta', c.price>0&&c.falta>0.004?'neg':''), 'Price − total collected', 'tot')}
             ${lg('% collected', cv('pct'))}
+          </section>
+          <section class="card pj-card"><div class="pj-card-h"><h3>Extras (added to the price)</h3><button class="btn sm" data-act="row-add" data-list="extras">${I.plus} Add extra</button></div>
+            ${(p.extras||[]).length ? `<div class="ptbl">
+              <div class="ptr hd r-ext"><span>Date</span><span>What was added</span><span>Amount</span><span></span></div>
+              ${(p.extras||[]).map((r,i)=>`<div class="ptr r-ext">${li('extras',i,'date',r.date,'date')}${li('extras',i,'desc',r.desc,'text','E.g. Extra cabinet, changed the faucet')}${li('extras',i,'amount',r.amount,'money','0')}${del('extras',i)}</div>`).join('')}
+              <div class="ptr tot r-ext"><span>Total extras</span><span></span><b data-calc="addOns">${c.addOnsTxt}</b><span></span></div>
+            </div>` : `<div class="lempty">Nothing extra yet. Add here anything that comes up during the job and will be charged on top of the agreed price.</div>`}
           </section>
           <section class="card pj-card"><div class="pj-card-h"><h3>Payments received from client (after the down payment)</h3><button class="btn sm" data-act="row-add" data-list="payments">${I.plus} Add payment</button></div>
             ${pays.length ? `<div class="ptbl">
@@ -1820,7 +1830,7 @@ function drProject(p){
             ${linkedExp(p)}
           </section>
           <section class="card pj-card lg"><h3 class="lg-h">Profit</h3>
-            ${lg('Price to client', cv('price'))}
+            ${lg('Total price', cv('price'), 'Agreed price + extras')}
             ${lg('− Total expenses', cv('gastos'))}
             ${lg('= Net profit', cv('ganancia', c.ganancia<0?'neg':''), c.price?'Price − total expenses':'', 'tot big')}
             ${lg('Profit margin', cv('margen'), 'Profit ÷ price')}
@@ -2170,7 +2180,7 @@ async function act(name, el){
     case 'draft-restore': { const d = S.draftFound; S.draftFound = null; closeModal(); if (d){ openDoc(d.coll, d.draft.id || d.id, 'edit', d.draft, d.isNew); S.doc.dirty = true; } return; }
     case 'draft-drop': S.draftFound = null; try { localStorage.removeItem(DRAFT_KEY); } catch(_){} closeModal(); return;
     case 'pn-check': { (o.projChecked ||= {})[el.dataset.key] = el.checked ? '1' : ''; if (!el.checked) delete o.projChecked[el.dataset.key]; persist(coll, o); renderDocNow(); return; }
-    case 'pn-add': { const it = projNoteItems(S.projects[o.projectId]).find(x=>x.k===el.dataset.key); if (!it) return; const blank = (o.items||[]).findIndex(r=>!(r.desc||'').trim() && !N(r.rate)); const row = {area:'', desc:it.t, qty:1, rate:''}; if (blank>=0) o.items[blank] = row; else (o.items ||= []).push(row); (o.projChecked ||= {})[it.k] = '1'; persist(coll, o); renderDocNow(); toast('Added to the invoice. Set its price.'); return; }
+    case 'pn-add': { const it = projNoteItems(S.projects[o.projectId]).find(x=>x.k===el.dataset.key); if (!it) return; const blank = (o.items||[]).findIndex(r=>!(r.desc||'').trim() && !N(r.rate)); const row = {area:'', desc:it.t, qty:1, rate: it.amount || ''}; if (blank>=0) o.items[blank] = row; else (o.items ||= []).push(row); (o.projChecked ||= {})[it.k] = '1'; persist(coll, o); renderDocNow(); toast(it.amount ? 'Added to the invoice with its price.' : 'Added to the invoice. Set its price.'); return; }
     case 'pn-save-anyway': if (S.doc){ S.doc.notesOk = true; closeModal(); return saveDoc(); } return;
     case 'item-mic': return itemMicStart(el.dataset.i);
     case 'ai-mic': {
@@ -2346,7 +2356,7 @@ async function act(name, el){
     case 'sub-pay-del': { const r = o.subs[+el.dataset.i]; r.pays = subPays(r).slice(); r.pays.splice(+el.dataset.j,1); subSync(r); persist(coll,o,true); return renderDrawer(); }
     case 'row-add': {
       const key = el.dataset.list; const arr = o[key] ||= [];
-      const blank = {payments: coll==='invoices'?{date:todayISO(),amount:'',method:''}:{date:todayISO(),amount:'',note:''}, purchases:{date:todayISO(),item:'',store:'',amount:'',note:''}, subs:{name:'',work:'',cost:'',paid:''}, hours:{date:todayISO(),hours:'',note:''}, tasks:{text:'',status:'Pendiente',notes:''}, items:{area:(o.items||[]).slice(-1)[0]?.area||'',desc:'',qty:1,rate:''}}[key];
+      const blank = {payments: coll==='invoices'?{date:todayISO(),amount:'',method:''}:{date:todayISO(),amount:'',note:''}, purchases:{date:todayISO(),item:'',store:'',amount:'',note:''}, subs:{name:'',work:'',cost:'',paid:''}, extras:{date:todayISO(),desc:'',amount:''}, hours:{date:todayISO(),hours:'',note:''}, tasks:{text:'',status:'Pendiente',notes:''}, items:{area:(o.items||[]).slice(-1)[0]?.area||'',desc:'',qty:1,rate:''}}[key];
       arr.push(blank); persist(coll, o); renderDrawer(`[data-list="${key}"][data-i="${arr.length-1}"]${key==='payments'?'[data-k="amount"]':''}`); return;
     }
     case 'row-del': { o[el.dataset.list].splice(+el.dataset.i,1); if (coll==='invoices' && el.dataset.list==='payments') syncInvoicePayments(o); persist(coll,o,true); return renderDrawer(); }
@@ -2362,6 +2372,14 @@ async function act(name, el){
       const p = o; const c = pc(p); const kind = name==='est-from-project'?'estimates':'invoices';
       const amt = kind==='invoices' ? (c.price ? Math.max(0,c.falta) : 0) : c.price;
       const desc = kind==='invoices' && c.cobrado>0 ? `${p.name} — remaining balance` : `${p.name}${p.type?' — '+p.type:''}`;
+      // an invoice lists the extras one by one, so the client sees what was added and nothing is charged twice
+      const ex = kind==='invoices' ? (p.extras||[]).filter(x=>N(x.amount)) : [];
+      if (ex.length && c.price){ const baseLeft = c.basePrice - c.cobrado; const items = [];
+        if (baseLeft > 0.004) items.push({desc: c.cobrado>0 ? `${p.name} — remaining balance` : `${p.name}${p.type?' — '+p.type:''}`, qty:1, rate: Math.round(baseLeft*100)/100});
+        ex.forEach(x=>items.push({desc:(x.desc||'Extra').trim(), qty:1, rate:N(x.amount)}));
+        if (baseLeft < -0.004) items.push({desc:'Payments already received toward the extras', qty:1, rate: Math.round(baseLeft*100)/100});
+        const projChecked = {}; ex.forEach(x=>{ projChecked['x:'+(x.desc||'')+'|'+(x.amount||'')] = '1'; });
+        return newDoc(kind, {clientId:p.clientId||'', projectId:p.id, items, projChecked}); }
       return newDoc(kind, {clientId:p.clientId||'', projectId:p.id, items:[{desc, qty:1, rate: amt||''}]});
     }
     case 'est-for-client': return newDocFor('estimates', o.id);
@@ -2532,7 +2550,8 @@ function projNoteItems(p){
   if (!p) return [];
   const notes = String(p.notes||'').split(/\n+/).map(x=>x.trim()).filter(x=>x && !/^https?:\/\/\S+$/.test(x)).map(t=>({k:'n:'+t, t, kind:'Note'}));
   const tasks = (p.tasks||[]).filter(t=>(t.text||'').trim()).map(t=>({k:'t:'+t.text.trim(), t:t.text.trim()+(t.notes?' — '+String(t.notes).trim():''), kind:'Task', status:t.status||'Pendiente'}));
-  return [...notes, ...tasks];
+  const extras = (p.extras||[]).filter(x=>(x.desc||'').trim() || N(x.amount)).map(x=>({k:'x:'+(x.desc||'')+'|'+(x.amount||''), t:(x.desc||'Extra').trim(), kind:'Extra', amount:N(x.amount)}));
+  return [...extras, ...notes, ...tasks];
 }
 const projNotesLeft = d => { const p = S.projects[d.projectId]; return projNoteItems(p).filter(x=>!(d.projChecked||{})[x.k]).length; };
 function projNotesBox(d, coll){
@@ -2543,7 +2562,7 @@ function projNotesBox(d, coll){
   return `<section class="pnbox">
     <div class="pn-h"><div><span class="ai-badge">Project notes</span><b>${esc(p.name)}</b></div><small>${items.length ? (left ? `${left} of ${items.length} still to review` : 'All reviewed') : 'This project has no notes or tasks'} · only you see this</small></div>
     <div class="pn-facts">${facts.map(esc).join(' · ')}</div>
-    ${items.length ? `<div class="pn-list">${items.map(x=>`<div class="pn-row ${ck[x.k]?'done':''}"><label><input type="checkbox" data-act="pn-check" data-key="${esc(x.k)}" ${ck[x.k]?'checked':''}><span><small>${x.kind}${x.status?' · '+esc(tr(x.status)):''}</small>${esc(x.t)}</span></label><button type="button" class="btn sm" data-act="pn-add" data-key="${esc(x.k)}">${I.plus} Add as line</button></div>`).join('')}</div>` : ''}
+    ${items.length ? `<div class="pn-list">${items.map(x=>`<div class="pn-row ${ck[x.k]?'done':''}"><label><input type="checkbox" data-act="pn-check" data-key="${esc(x.k)}" ${ck[x.k]?'checked':''}><span><small>${x.kind}${x.status?' · '+esc(tr(x.status)):''}${x.amount?' · '+fmt(x.amount,1):''}</small>${esc(x.t)}</span></label><button type="button" class="btn sm" data-act="pn-add" data-key="${esc(x.k)}">${I.plus} Add as line</button></div>`).join('')}</div>` : ''}
   </section>`;
 }
 /* ---------- Proposal format: letter + sections of work + one total, like the HOA proposals ---------- */
