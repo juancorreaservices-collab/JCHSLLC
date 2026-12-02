@@ -32,7 +32,7 @@
   --paper:#ffffff; --surface:#ffffff; --surface-2:#EDF2F8; --line:#DFE6EF;
   --accent:#1F5EFF; --accent-ink:#ffffff; --accent-soft:#E6EEFF;
   --head-bg:#0B1B33; --head-ink:#ffffff;
-  --edit:#fff8dc; --edit-line:#eedc9a;
+  --edit:#ffffff; --edit-line:#DFE6EF;
   --ok:#1e7a4c; --ok-soft:#dff3e8; --warn:#9a6200; --warn-soft:#fdf0d5;
   --bad:#b4372f; --bad-soft:#fbe3e1; --info:#245ea8; --info-soft:#e1ecfa; --mute-soft:#eceef1;
   --logo-filter:none;
@@ -482,7 +482,7 @@ details.menu > summary::-webkit-details-marker{display:none}
 .dp-irow.hd{background:var(--surface-2);font-weight:700;padding-block:12px;border-bottom:1px solid var(--line)}
 .dp-irow .r{text-align:right}
 .dp-add{padding:12px 22px;border-bottom:1px solid var(--line);display:flex;gap:18px;flex-wrap:wrap}
-@media (max-width:700px){.dp-irow,.dp-items.with-area .dp-irow{grid-template-columns:repeat(2,minmax(0,1fr))}.dp-irow > :first-child{grid-column:1/-1}.dp-irow.hd{display:none}}
+@media (max-width:700px){.dp-irow{grid-template-columns:56px 92px minmax(0,1fr) 32px;gap:6px}.dp-items.with-area .dp-irow{grid-template-columns:minmax(0,1fr) 52px 86px 32px;gap:6px}.dp-items.with-area .dp-irow > b[data-line]{display:none}.dp-irow > :first-child{grid-column:1/-1}.dp-irow.hd{display:none}.doc-paper .dp-irow{padding:8px 14px}}
 .dp-tot{display:flex;flex-direction:column;gap:6px;padding:16px 22px;align-items:flex-end;border-bottom:1px solid var(--line)}
 .dtr{display:grid;grid-template-columns:auto auto 130px 28px;gap:12px;align-items:center;justify-items:end}
 .dtr > span:first-child{text-align:right}
@@ -513,6 +513,18 @@ details.menu > summary::-webkit-details-marker{display:none}
 .ac-l em{font-style:normal;font-weight:400;color:var(--ink-3)}
 .ac-l.muted{color:var(--ink-3);font-weight:500} .ac-l.warn{color:var(--warn)} .ac-l.bad{color:var(--bad)}
 @media(max-width:560px){.act-row{grid-template-columns:12px minmax(0,1fr)}.act-row time{grid-column:2;text-align:left}.act-row time small{display:inline;margin-left:6px}}
+.svc-old > summary{cursor:pointer;list-style:none}.svc-old > summary::-webkit-details-marker{display:none}
+.nav-search{color:var(--ink-3) !important;border:1px solid var(--line) !important;margin-bottom:8px;background:var(--surface) !important}
+.nav-search kbd{margin-left:auto;font:inherit;font-size:11px;color:var(--ink-3);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.gs-list{max-height:60vh;overflow:auto;margin-top:10px}
+.gs-g{margin-bottom:10px}
+.gs-g .lbl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:8px 4px 4px}
+.gs-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:9px 8px;border-radius:8px;cursor:pointer;color:var(--ink)}
+.gs-item:hover{background:var(--surface-2)}
+.gs-item > span:first-child{display:flex;flex-direction:column;min-width:0;flex:1}
+.gs-item small{color:var(--ink-3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-item em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.set-tabs{margin-bottom:16px;border-bottom:1px solid var(--line);overflow-x:auto}
 .dp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 16px}
 .dp-bar .btn{min-height:40px;padding:0 16px;font-size:14px}
 .dp-bar .btn svg{width:16px;height:16px}
@@ -1515,13 +1527,13 @@ function render(){
   const main = VIEWS.filter(v=>v[3]!=='more'), more = VIEWS.filter(v=>v[3]==='more');
   const inMore = more.some(v=>v[0]===curNav);
   let open = inMore; try { open = open || localStorage.getItem('kuadra.more')==='1'; } catch(_){}
-  $('#nav').innerHTML = main.map(btn).join('') + `<details class="nav-more" ${open?'open':''}><summary><span>More</span><span class="chev">${I.right}</span></summary>${more.map(btn).join('')}</details>`;
+  $('#nav').innerHTML = `<button class="nav-search" data-act="search">${I.search}<span>Search</span><kbd>Ctrl K</kbd></button>` + main.map(btn).join('') + `<details class="nav-more" ${open?'open':''}><summary><span>More</span><span class="chev">${I.right}</span></summary>${more.map(btn).join('')}</details>`;
   $('#tabbar').innerHTML = main.filter(v=>v[0]!=='calendario').map(btn).join('') + `<button data-act="more-menu" ${inMore||curNav==='calendario'?'aria-current="page"':''}>${I.gear}<span>More</span></button>`;
   renderView();
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('.nav-more')) { try { localStorage.setItem('kuadra.more', e.target.open?'1':'0'); } catch(_){} } }, true);
 function moreMenu(){
-  openModal('More', `<div class="more-grid">${VIEWS.filter(v=>v[3]==='more'||v[0]==='calendario').map(([k,l,ic])=>`<button class="more-item" data-go="${k}">${ic}<span>${l}</span></button>`).join('')}</div>`, '');
+  openModal('More', `<div class="more-grid"><button class="more-item" data-act="search">${I.search}<span>Search</span></button>${VIEWS.filter(v=>v[3]==='more'||v[0]==='calendario').map(([k,l,ic])=>`<button class="more-item" data-go="${k}">${ic}<span>${l}</span></button>`).join('')}</div>`, '');
 }
 function go(v){
   if (S.view==='doc' && S.doc?.mode==='edit' && S.doc.dirty && !S.forceGo){
@@ -1557,11 +1569,15 @@ function vPanel(){
   const done = ps.filter(p=>p.status==='Completado').reduce((a,p)=>a+pc(p).ganancia,0) + svcProfit;
   const projected = ps.reduce((a,p)=>a+pc(p).ganancia,0) + svcProfit;
   const goal = N(st.goalAmount)||1;
+  // the goal counts this calendar year only: projects by their month, small services and quick invoices by their date
+  const gy = String(new Date().getFullYear()); const inYear = x => !x || String(x).startsWith(gy);
+  const gps = ps.filter(p=>inYear(p.month)); const gsvc = svc.filter(x=>inYear(x.date)).reduce((a,x)=>a+N(x.profit),0) + quickInvs().filter(i=>inYear(i.date)).reduce((a,i)=>{ const t=docTotals(i); return a + (t.paid>0.004 ? t.paid - N(i.cost) : 0); }, 0);
+  const gDone = gps.filter(p=>p.status==='Completado').reduce((a,p)=>a+pc(p).ganancia,0) + gsvc, gProj = gps.reduce((a,p)=>a+pc(p).ganancia,0) + gsvc;
   const cobrado = ps.reduce((a,p)=>a+pc(p).cobrado,0) + svc.reduce((a,s)=>a+N(s.charged),0) + qst.charged;
   const porCobrar = ps.reduce((a,p)=>a+Math.max(0,pc(p).falta),0);
   const invs = list('invoices'); const venc = invs.filter(i=>invStatus(i)[0]==='Vencida');
   const ests = list('estimates').filter(e=>estStatus(e)[0]==='Enviado');
-  const daysLeft = Math.max(0, Math.ceil((new Date(st.goalDate+'T23:59:59') - new Date())/86400000));
+  const daysLeft = Math.max(0, Math.ceil((new Date(gy+'-12-31T23:59:59') - new Date())/86400000));
   const active = ps.filter(p=>p.status!=='Completado').length;
   const rows = ps.slice().sort((a,b)=>(a.month||'').localeCompare(b.month||'') || (a.order||0)-(b.order||0));
   const payments = [];
@@ -1592,16 +1608,16 @@ function vPanel(){
   </div>
   <section class="card pad goal slim">
     <div>
-      <div class="label">Net profit goal by ${fdate(st.goalDate)}</div>
-      <div class="big num">${fmt(done)} <span class="of">of ${fmt(goal)}</span></div>
-      <div class="bar" role="img" aria-label="${pct(done/goal)} of goal"><b style="width:${Math.min(100,projected/goal*100)}%"></b><i style="width:${Math.min(100,Math.max(0,done/goal*100))}%"></i></div>
-      <div class="bar-legend"><span><span class="sw"></span>Earned: ${pct(done/goal)}</span><span><span class="sw lt"></span>Projected: ${pct(projected/goal)}</span></div>
+      <div class="label">Net profit goal for ${gy}</div>
+      <div class="big num">${fmt(gDone)} <span class="of">of ${fmt(goal)}</span></div>
+      <div class="bar" role="img" aria-label="${pct(gDone/goal)} of goal"><b style="width:${Math.min(100,Math.max(0,gProj/goal*100))}%"></b><i style="width:${Math.min(100,Math.max(0,gDone/goal*100))}%"></i></div>
+      <div class="bar-legend"><span><span class="sw"></span>Earned: ${pct(gDone/goal)}</span><span><span class="sw lt"></span>Projected: ${pct(gProj/goal)}</span></div>
     </div>
     <div class="kv">
-      <div><span class="label">Projected profit</span><strong class="num">${fmt(projected)}</strong></div>
+      <div><span class="label">Projected profit ${gy}</span><strong class="num">${fmt(gProj)}</strong></div>
       <div><span class="label">Total collected</span><strong class="num">${fmt(cobrado)}</strong></div>
       <div><span class="label">Outstanding on projects</span><strong class="num">${fmt(porCobrar)}</strong></div>
-      <div><span class="label">Days left</span><strong class="num">${daysLeft}</strong></div>
+      <div><span class="label">Days left in ${gy}</span><strong class="num">${daysLeft}</strong></div>
     </div>
   </section>
   ${payments.length ? `<section class="card lcard"><div class="lcard-h"><h3>Recent payments received</h3></div>
@@ -1927,7 +1943,7 @@ function drProject(p){
         <label class="mini"><span>Month</span><select class="in" data-k="month">${monthOptions(p.month)}</select></label>
         <span class="pj-who">${esc([clientName(p.clientId)||p.owner, p.location].filter(Boolean).join(' · '))}</span>
       </div>
-      <div class="tools"><details class="menu"><summary class="btn sm">More ▾</summary><div class="menu-list right"><button data-act="est-from-project">New estimate</button><button data-act="${p.archived?'proj-restore':'proj-archive'}">${p.archived?'Restore project':'Archive project'}</button><button class="danger" data-act="proj-del-ask">Delete project</button></div></details><button class="btn sm" data-act="inv-from-project">${I.inv} Invoice</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'':'primary'}" data-act="proj-pay" data-pjbtn="pay">${I.plus} Record payment</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'primary':''}" data-act="proj-final" data-pjbtn="final">${c.price>0 && c.falta<=0.004 && c.cobrado>0?'Final receipt':'Receipt'}</button></div>
+      <div class="tools"><details class="menu"><summary class="btn sm">More ▾</summary><div class="menu-list right"><button data-act="est-from-project">New estimate</button>${AI.sample?`<button data-act="proj-translate">Translate to English</button>`:''}<button data-act="${p.archived?'proj-restore':'proj-archive'}">${p.archived?'Restore project':'Archive project'}</button><button class="danger" data-act="proj-del-ask">Delete project</button></div></details><button class="btn sm" data-act="inv-from-project">${I.inv} Invoice</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'':'primary'}" data-act="proj-pay" data-pjbtn="pay">${I.plus} Record payment</button><button class="btn sm ${c.price>0 && c.falta<=0.004 && c.cobrado>0?'primary':''}" data-act="proj-final" data-pjbtn="final">${c.price>0 && c.falta<=0.004 && c.cobrado>0?'Final receipt':'Receipt'}</button></div>
     </div>
     ${p.archived ? `<div class="note">This project is archived${p.archivedAt?' since '+fdate(p.archivedAt):''}. It still counts in your totals and reports.</div>` : ''}
     <div class="tabs pj-tabs" role="tablist">${TABS.map(([k,l,n])=>`<button role="tab" aria-selected="${tab===k}" data-act="pj-tab" data-v="${k}">${l}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</div>
@@ -2220,6 +2236,7 @@ async function act(name, el){
   const o = cur(); const coll = ctxColl();
   switch(name){
     case 'more-menu': return moreMenu();
+    case 'search': return searchModal();
     case 'pj-tab': if (S.drawer){ const o2 = S[S.drawer.coll][S.drawer.id]; if (o2) persist(S.drawer.coll, o2, true); S.drawer.tab = el.dataset.v; renderDrawer(); const bb = $('.dr-b'); if (bb) bb.scrollTop = 0; } return;
     case 'doc-back': return go(S.doc?.coll==='invoices'?'facturas':'estimados');
     case 'ai-go': return aiRun();
@@ -2345,7 +2362,26 @@ async function act(name, el){
     case 'doc-tab': S[el.dataset.key] = el.dataset.v; return renderView();
     case 'proj-tab': S.projTab = el.dataset.v; return renderView();
     case 'sum-month': S.sumMonth = el.dataset.v; return renderView();
+    case 'set-tab': S.setTab = el.dataset.v; renderView(); window.scrollTo(0,0); return;
     case 'proj-arch': S.projArch = el.dataset.v; return renderView();
+    case 'proj-translate': {
+      if (!AI.sample){ toast('The AI is not turned on.'); return; }
+      const refs = []; const add = (obj, key) => { const v = String(obj?.[key]||'').trim(); if (v && /[a-záéíóúñ]{3}/i.test(v)) refs.push([obj, key, v]); };
+      add(o,'type'); (o.tasks||[]).forEach(t=>{ add(t,'text'); add(t,'notes'); }); (o.extras||[]).forEach(x=>add(x,'desc')); (o.purchases||[]).forEach(x=>add(x,'item')); (o.subs||[]).forEach(x=>add(x,'work'));
+      if (!refs.length){ toast('There is nothing to translate in this project.'); return; }
+      toast('Translating to English…');
+      try {
+        const r = await AI.sample.json(`Translate each string to clear, professional English for a home repair and remodeling contractor. Strings already in English stay exactly as they are. Keep names of people, brands, stores, addresses and all numbers unchanged. Do not add or remove information.
+
+Reply with ONLY a JSON object: {"out": [string, ...]} with exactly ${refs.length} strings, in the same order.
+
+Strings: ${JSON.stringify(refs.map(x=>x[2]))}`, { cache:false });
+        const out = Array.isArray(r?.out) ? r.out : null;
+        if (!out || out.length !== refs.length){ toast('The translation did not come back complete. Nothing was changed.'); return; }
+        let n = 0; refs.forEach(([obj,key,old], i) => { const v = String(out[i]||'').trim(); if (v && v !== old){ obj[key] = v; n++; } });
+        persist('projects', o, true); renderDrawer(); toast(n ? `${n} text${n===1?'':'s'} translated to English.` : 'Everything was already in English.');
+      } catch(e){ toast('Could not translate: ' + (e?.message || 'AI error')); }
+      return; }
     case 'proj-pay': persist('projects', o, true); return projPayModal(o);
     case 'proj-final': persist('projects', o, true); return projFinalModal(o);
     case 'proj-final-send': { const p = S.projects[el.dataset.id]; if (!p) return; const wantArchive = !!$('#pf-archive')?.checked; el.disabled = true;
@@ -2675,6 +2711,27 @@ document.addEventListener('input', e => {
   el.dataset.psec = nv.trim() || 'Scope of Work'; const b = el.closest('.pp-sec')?.querySelector('[data-act="pp-line"]'); if (b) b.dataset.area = el.dataset.psec;
   S.doc.dirty = true; draftTouch();
 });
+/* One search box for everything: clients (by name, address, phone, email), projects, estimates and invoices */
+function searchModal(){
+  openModal('Search', `<label class="search" style="display:block"><span hidden>Search</span>${I.search}<input class="in plain" id="gs-q" style="width:100%" placeholder="Name, address, phone, estimate or invoice number" autocomplete="off" oninput="searchRender(this.value)"></label><div id="gs-list" class="gs-list"></div>`, '');
+  searchRender(''); setTimeout(()=>$('#gs-q')?.focus(), 50);
+}
+function searchRender(q){
+  const el = $('#gs-list'); if (!el) return; q = (q||'').toLowerCase().trim();
+  if (q.length < 2){ el.innerHTML = '<p class="muted" style="padding:14px 4px;font-size:14px">Type at least two letters.</p>'; return; }
+  const words = q.split(/\s+/); const hit = txt => { const t = String(txt||'').toLowerCase(); return words.every(w=>t.includes(w)); };
+  const groups = [];
+  const cs = list('clients').filter(c=>hit([c.name,c.company,c.email,c.phone,c.mobile,c.address,c.city,c.shipAddress,...(c.properties||[])].join(' '))).slice(0,8);
+  if (cs.length) groups.push(['Clients', cs.map(c=>{ const prop = clientProps(c).find(x=>hit(x)) ; return `<button class="gs-item" data-open="clients:${c.id}" data-close="1"><span><b>${esc(c.name)}</b><small>${esc([prop || jobAddr(c), c.phone||c.mobile, c.email].filter(Boolean).join(' · '))}</small></span></button>`; })]);
+  const ps = list('projects').filter(p=>hit([p.name,p.type,p.owner,p.location,clientName(p.clientId),p.notes].join(' '))).slice(0,8);
+  if (ps.length) groups.push(['Projects', ps.map(p=>{ const c = pc(p); return `<button class="gs-item" data-open="projects:${p.id}" data-close="1"><span><b>${esc(p.name)}</b><small>${esc([clientName(p.clientId)||p.owner, p.location, tr(p.status||'')].filter(Boolean).join(' · '))}${p.archived?' · archived':''}</small></span><em>${c.price?fmt(c.price):''}</em></button>`; })]);
+  const doc = (coll, label) => { const ds = list(coll).filter(d=>hit([d.number,d.name,autoDocName(d),d.summary,d.property,clientName(d.clientId),(d.items||[]).map(r=>r.desc).join(' ')].join(' '))).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,8);
+    if (ds.length) groups.push([label, ds.map(d=>{ const st = docStatus(d, coll); return `<button class="gs-item" data-open="${coll}:${d.id}" data-close="1"><span><b>${esc(docName(d,coll))}</b><small>${esc(d.number)} · ${esc(clientName(d.clientId)||'No client')} · ${fdate(d.date)}</small></span><span class="pill ${st[1]}">${st[0]}</span><em>${fmt(docTotals(d).total)}</em></button>`; })]); };
+  doc('estimates','Estimates'); doc('invoices','Invoices');
+  el.innerHTML = groups.length ? groups.map(([t,items])=>`<div class="gs-g"><div class="lbl">${t}</div>${items.join('')}</div>`).join('') : '<p class="muted" style="padding:14px 4px;font-size:14px">Nothing found.</p>';
+}
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); searchModal(); } });
+document.addEventListener('click', e => { if (e.target.closest?.('[data-close]') && !$('#modal').hidden) closeModal(); }, true);
 function estChooser(){
   const ai = !!AI.sample; const tpls = list('templates').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const tag = ai ? '' : '<em>needs the AI key</em>';
@@ -3753,6 +3810,9 @@ function shareSnapshot(d){
     cols, groups: areasOf(d).map(g=>({area:g.area, items:g.items.map(r=>({desc:r.desc, qty:N(r.qty||1), price: cols.price?money(N(r.rate)*f):'', amount: cols.amount?money(N(r.qty||1)*N(r.rate)*f):''}))})),
     lines, total: money(t.total), totalNumber: t.total,
     plan: pr.rows.map((r,i)=>({label:r.label||`Payment ${i+1}`, when:r.whenText||'', pct:r.kind==='%'?N(r.value):null, amount:money(r.amount)})),
+    proposal: d.format==='proposal' ? { title:(d.ptitle||'ESTIMATE').toUpperCase(), pfor:propFor(d), project:[d.summary, d.property].filter(Boolean), pby:d.pby||st.ownerName||'', intro:(d.intro||'').trim(), closing:(d.closing||'').trim(),
+      sections: propSections(d).map(x=>({area:x.area, rows:x.rows.filter(y=>(y.r.desc||'').trim()).map(y=>({t:y.r.desc.trim(), amt: d.propPrices && N(y.r.rate) ? money(N(y.r.qty||1)*N(y.r.rate)) : ''}))})).filter(x=>x.rows.length),
+      schedule:[d.startDate && `Estimated start: ${fdateEn(d.startDate)}`, d.completion && `Estimated completion: ${fdateEn(d.completion)}`, d.validUntil && `This estimate is valid until ${fdateEn(d.validUntil)}.`].filter(Boolean) } : null,
     notes:d.notes||'', contract: contractText(d), notices: legalNotices(d), updatedAt:new Date().toISOString() };
 }
 /* "Viewed" tracking: the email carries a tiny image and the Pay Now button goes through Kuadra, so the owner sees when the client opened it */
@@ -4544,13 +4604,14 @@ async function exportServices(){
   if (!S.dl){ toast('Download is not available in this view'); return; }
   try { await S.dl.save({filename:`JCHS-servicios-${todayISO()}.csv`, data:'﻿'+csv}); } catch(e){ if (e?.code!=='cancelled' && e?.code!=='declined') toast('Could not download the file'); }
 }
+document.addEventListener('toggle', e => { if (e.target.matches?.('.svc-old')) S.svcOld = e.target.open; }, true);
 function vServices(){
   const ss = list('services').sort((a,b)=>(a.order||0)-(b.order||0));
   const qi = quickInvs().sort((a,b)=>String(b.date).localeCompare(String(a.date)) || String(b.number).localeCompare(String(a.number)));
   const qs = quickStats(); const pend = qi.reduce((a,i)=>a+Math.max(0,docTotals(i).balance),0);
   const inp = (s,k,type='text',ph='') => `<input class="in ${type==='money'?'n':''}" data-svc="${s.id}" data-k="${k}" ${type==='money'?'inputmode="decimal"':''} placeholder="${ph}" value="${esc(s[k]??'')}">`;
   return `
-  <div class="head"><div><h1>Services</h1><p>Small day-to-day jobs: invoiced without an estimate or project.</p></div><div class="tools"><button class="btn" data-act="svc-export">Export list</button><button class="btn primary" data-act="quick-new">${I.plus} Quick service</button></div></div>
+  <div class="head"><div><h1>Services</h1></div><div class="tools"><button class="btn" data-act="svc-export">Export list</button><button class="btn primary" data-act="quick-new">${I.plus} Quick service</button></div></div>
   ${loading()? loadingBlock('your services') : `
   <div class="grid g3" style="margin-bottom:16px"><div class="card tile"><span class="label">Collected</span><strong class="num">${fmt(qs.charged + ss.reduce((a,s)=>a+N(s.charged),0),1)}</strong><small>Paid services</small></div>
     <div class="card tile ${pend?'alert':''}"><span class="label">Outstanding</span><strong class="num">${fmt(pend,1)}</strong><small>Unpaid service invoices</small></div>
@@ -4559,11 +4620,11 @@ function vServices(){
     <thead><tr><th>Date</th><th>Service</th><th>Client</th><th>Status</th><th class="n">Amount</th><th class="n">Profit</th></tr></thead>
     <tbody>${qi.map(i=>{ const t=docTotals(i), st=invStatus(i); return `<tr class="click" data-open="invoices:${i.id}"><td>${fdate(i.date)}</td><td><strong>${esc(i.summary||autoDocName(i))}</strong><br><small class="muted">${esc(i.number)}</small></td><td>${esc(clientName(i.clientId))}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td class="n">${fmt(t.total,1)}</td><td class="n">${t.paid>0.004?fmt(t.paid-N(i.cost),1):'—'}</td></tr>`; }).join('') || `<tr><td colspan="6"><div class="empty"><span>No invoiced services yet. Use "Quick service" to create the first one.</span></div></td></tr>`}</tbody>
   </table></div></section>
-  ${ss.length?`<section class="card" style="margin-top:16px"><div class="qs-h"><h3>Earlier records</h3><button class="btn sm" data-act="svc-add">${I.plus} Add row</button></div><div class="tbl-wrap"><table style="min-width:820px">
+  ${ss.length?`<details class="card svc-old" style="margin-top:16px" ${S.svcOld?'open':''}><summary class="qs-h"><h3>Earlier records (${ss.length})</h3><span class="muted" style="font-size:13px">Services from your old sheet</span></summary><div class="qs-h" style="padding-top:0"><span></span><button class="btn sm" data-act="svc-add">${I.plus} Add row</button></div><div class="tbl-wrap"><table style="min-width:820px">
     <thead><tr><th>Service</th><th>Client / location</th><th>Date</th><th>Status</th><th class="n">Collected</th><th class="n">Profit</th><th>Notes</th><th></th></tr></thead>
     <tbody>${ss.map(s=>`<tr><td>${inp(s,'name','text','Service')}</td><td>${inp(s,'client','text','Client')}</td><td><input class="in" type="date" data-svc="${s.id}" data-k="date" value="${esc(s.date||'')}"></td><td><select class="in" data-svc="${s.id}" data-k="status">${['Pendiente','En progreso','Completado'].map(x=>`<option ${x===s.status?'selected':''}>${x}</option>`).join('')}</select></td><td>${inp(s,'charged','money','0')}</td><td>${inp(s,'profit','money','0')}</td><td>${inp(s,'notes','text','Notes')}</td><td><button class="icon-btn" data-act="svc-del" data-id="${s.id}" aria-label="Delete">${I.trash}</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="4">Total</td><td class="n" id="svc-c">${fmt(ss.reduce((a,s)=>a+N(s.charged),0))}</td><td class="n" id="svc-p">${fmt(ss.reduce((a,s)=>a+N(s.profit),0))}</td><td colspan="2"></td></tr></tfoot>
-  </table></div></section>`:''}`}`;
+  </table></div></details>`:''}`}`;
 }
 $('#view').addEventListener('input', e => {
   const el = e.target;
@@ -4750,16 +4811,17 @@ $('#view').addEventListener('change', e => {
 function vSettings(){
   const st = S.settings;
   const f = (label,key,type='text',ph='',hint='') => `<label class="f"><span>${label}</span><input class="in" data-set="${key}" type="${type}" placeholder="${esc(ph)}" value="${esc(st[key]??'')}">${hint?`<small class="muted">${hint}</small>`:''}</label>`;
-  return `
-  <div class="head"><div><h1>Settings</h1><p>Changes are saved automatically.</p></div></div>
-  <section class="card pad grid"><h3 style="font-size:16px">Your business</h3>
+  const TABS = [['business','Business'],['payments','Payments'],['documents','Documents'],['contract','Contract'],['ai','AI'],['data','Data']];
+  const tab = TABS.some(t=>t[0]===S.setTab) ? S.setTab : 'business';
+  const body = {
+    business: () => `<section class="card pad grid"><h3 style="font-size:16px">Your business</h3>
     <div class="fgrid">${f('Legal name','legalName')}${f('Trade name','tradeName')}${f('Owner (signs the documents)','ownerName')}${f('Phone','phone','tel')}${f('Business email','email','email')}${f('Address','address')}${f('License (optional)','license')}</div></section>
   <section class="card pad grid"><h3 style="font-size:16px">Profit goal</h3>
-    <div class="fgrid">${f('Net profit goal ($)','goalAmount','number')}${f('Deadline','goalDate','date')}</div></section>
-  <section class="card pad grid"><h3 style="font-size:16px">How clients pay you</h3>
-    <div class="note">Your main processor is <b>Commas</b> (formerly FanBasis). Its links appear as the "Pay Now" button on every invoice you send, and the money goes to your Commas account. Ideally, create a link in Commas for the exact amount of each invoice and paste it into the invoice.</div>
+    <div class="fgrid">${f('Net profit goal for the year ($)','goalAmount','number','','It starts again every January 1.')}</div></section>`,
+    payments: () => `<section class="card pad grid"><h3 style="font-size:16px">How clients pay you</h3>
+    <div class="note">Your main processor is <b>Commas</b>. Kuadra creates the payment link for each invoice automatically when you send it, and marks the invoice as paid when the client pays. The methods below are shown on the invoice as other ways to pay.</div>
     <div class="fgrid">
-      ${f('Commas: general payment link (main)','fanbasisLink','url','https://…','Optional: a Commas link where the client enters the amount. Used on invoices that do not have their own link.')}
+      ${f('Commas: backup payment link','fanbasisLink','url','https://…','Optional. Only used if Kuadra cannot create the link for an invoice.')}
       ${f('Zelle (email or phone)','zelle','text','(000) 000-0000','Free for you and the client. A good option for large payments.')}
       ${f('Checks payable to','checkPayable')}
     </div>
@@ -4769,17 +4831,29 @@ function vSettings(){
       ${f('PayPal.me username','paypalMe','text','jchsllc','The link is built with the exact amount.')}
       ${f('Cash App $Cashtag','cashtag','text','$jchsllc')}
       ${f('Venmo username (Business)','venmo','text','jchsllc')}
-    </div></details></section>
-  <section class="card pad grid"><h3 style="font-size:16px">Invoices and estimates</h3>
+    </div></details></section>`,
+    documents: () => `<section class="card pad grid"><h3 style="font-size:16px">Invoices and estimates</h3>
     <div class="fgrid">${f('Invoice prefix','invPrefix')}${f('Next invoice number','invNext','number')}${f('Estimate prefix','estPrefix')}${f('Next estimate number','estNext','number')}${f('Default tax (%)','taxRate','number')}${f('Days to pay','payDays','number')}<label class="f"><span>Receipts</span><select class="in" data-set="autoReceipt"><option value="1" ${st.autoReceipt!==''?'selected':''}>Email a receipt when a payment comes in</option><option value="" ${st.autoReceipt===''?'selected':''}>Do not send receipts automatically</option></select></label>${f('Markup to add on estimates (%)','markup','number','15','Applied to the total when you choose "Add % to total" on an estimate.')}${f('1099-NEC threshold ($)','threshold1099','number','2000','Payments to a subcontractor at or above this amount are flagged in Reports. Confirm it with your accountant.')}
-    <label class="f full"><span>AI writing rules (Kuadra follows these every time it writes an estimate or invoice for you)</span><textarea class="in" data-set="aiRules" rows="6" placeholder="One rule per line. E.g. Always add an Exclusions section. Never show prices per line.">${esc(st.aiRules||'')}</textarea><small class="muted">Write them in English or Spanish. For one-time instructions, use the box inside the estimate instead.</small></label>
+
     <label class="f full"><span>Default notes on estimates</span><textarea class="in" data-set="estTerms" rows="3">${esc(st.estTerms)}</textarea></label>
+    <label class="f full"><span>Default notes on invoices</span><textarea class="in" data-set="invTerms" rows="3">${esc(st.invTerms)}</textarea></label></div></section>`,
+    contract: () => `<section class="card pad grid"><h3 style="font-size:16px">Contract</h3>
+    <div class="fgrid">
     <label class="f full"><span>Contract the client signs when accepting an estimate</span><textarea class="in" data-set="contractTerms" rows="10" placeholder="Enter your contract terms here. If you leave it blank, the client accepts the estimate without a contract.">${esc(st.contractTerms||'')}</textarea>
       <small class="muted">This text appears below the estimate on the page where the client signs, and in the PDF. Kuadra automatically adds the work, the total and the payment plan. Within the text you can use <code>{payments}</code> (the total and payment plan for that estimate), <code>{total}</code>, <code>{property}</code>, <code>{client}</code>, <code>{estimate}</code> and <code>{completion}</code> (the estimated completion date): Kuadra replaces them on each estimate. ${(st.contractTerms||'').trim()?'':`<button type="button" class="linkbtn" data-act="contract-sample" style="font-size:13px">Use the sample contract</button>`}</small></label>
     <label class="chk full" style="grid-column:1/-1"><input type="checkbox" data-act="toggle-set" data-key="flNotices" ${st.flNotices?'checked':''}> Add the notices Florida requires when the total exceeds $2,500 (construction lien law and recovery fund)</label>
     ${st.flNotices ? `<label class="f full"><span>Licensing board address and phone, shown at the end of the recovery fund notice</span><input class="in" data-set="cilbContact" value="${esc(st.cilbContact||'')}"><small class="muted">Confirm this information on the Florida DBPR website before using it.${(st.license||'').trim()?'':' <b>Your license number is missing</b> above, in the business details: the law requires it on every contract and proposal.'}</small></label>` : ''}
-    <label class="f full"><span>Default notes on invoices</span><textarea class="in" data-set="invTerms" rows="3">${esc(st.invTerms)}</textarea></label></div></section>
-  <section class="card pad grid"><h3 style="font-size:16px">Export</h3><span class="muted">Download all your projects as a CSV file for your accountant or for Excel.</span><div><button class="btn" data-act="export">${I.dl} Export projects (CSV)</button></div></section>`;
+</div></section>`,
+    ai: () => `<section class="card pad grid"><h3 style="font-size:16px">AI writing rules</h3>
+    <div class="fgrid">
+    <label class="f full"><span>AI writing rules (Kuadra follows these every time it writes an estimate or invoice for you)</span><textarea class="in" data-set="aiRules" rows="6" placeholder="One rule per line. E.g. Always add an Exclusions section. Never show prices per line.">${esc(st.aiRules||'')}</textarea><small class="muted">Write them in English or Spanish. For one-time instructions, use the box inside the estimate instead.</small></label>
+</div></section>`,
+    data: () => `<section class="card pad grid"><h3 style="font-size:16px">Export</h3><span class="muted">Download all your projects as a CSV file for your accountant or for Excel. Full backups are under your account (your email, bottom left).</span><div><button class="btn" data-act="export">${I.dl} Export projects (CSV)</button></div></section>`,
+  };
+  return `
+  <div class="head"><div><h1>Settings</h1></div></div>
+  <div class="tabs set-tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-act="set-tab" data-v="${k}">${l}</button>`).join('')}</div>
+  ${body[tab]()}`;
 }
 async function exportCSV(){
   const rows = [['Month','Project','Type','Client/Owner','Location','Start','End','Status','Price','Down payment','Total collected','Balance due','Purchases','Subcontratistas','Net profit','Margin']];

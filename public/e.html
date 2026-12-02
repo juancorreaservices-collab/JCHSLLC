@@ -20,6 +20,18 @@
   .ttl{text-align:right}
   .ttl h1{margin:0;font-size:28px;font-weight:300;letter-spacing:.3em;margin-right:-.3em;line-height:1}
   .ttl div{font-size:13px;color:var(--ink-3);letter-spacing:.08em;margin-top:8px}
+  .prop hr{border:0;border-top:1.5px solid #141414;margin:10px 0 22px}
+  .prop-logo{width:130px;display:block}
+  .prop h1{font-size:24px;font-weight:800;margin:0 0 16px;color:#141414}
+  .prop-meta{display:grid;grid-template-columns:1.3fr 1.1fr .9fr;gap:14px;margin-bottom:16px;font-size:14px}
+  .prop-meta b,.prop-meta span{display:block;line-height:1.55}
+  .prop p{margin:0 0 10px;line-height:1.55}
+  .prop-sec{margin-bottom:10px}
+  .prop-h{background:#1a1a1a;color:#fff;font-weight:700;padding:7px 12px;font-size:14px}
+  .prop-r{display:flex;justify-content:space-between;gap:14px;padding:8px 12px;border-bottom:1px solid #c8c8c8;font-size:14px}
+  .prop-r b{white-space:nowrap}
+  .prop-total{display:flex;justify-content:space-between;gap:12px;background:#1a1a1a;color:#fff;font-weight:800;font-size:16px;padding:12px 14px;margin-top:14px}
+  @media (max-width:640px){.prop-meta{grid-template-columns:1fr}}
   .lbl{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
   .sec{border-top:1px solid var(--line)}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
@@ -105,7 +117,21 @@
     const tot = el('div', { class: 'tot' }, (S.lines || []).map(([a, v]) => el('div', {}, el('span', { text: a }), el('span', { text: v }))), el('div', { class: 'big' }, el('span', { text: 'Total' }), el('span', { text: S.total })));
     scope.append(tot);
 
-    const parts = [head, who, scope];
+    let parts = [head, who, scope];
+    // A scope of work keeps its own layout: title, letter, sections in dark bars and one total.
+    if (S.proposal) { const P = S.proposal;
+      const col = (label, lines, more) => el('div', {}, el('b', { text: label }), (lines || []).filter(Boolean).map(x => el('span', { text: x })), more || null);
+      parts = [el('div', { class: 'pad prop' },
+        el('img', { src: '/logo.jpg', alt: b.tradeName, class: 'prop-logo' }), el('hr', {}),
+        el('h1', { text: P.title || 'ESTIMATE' }),
+        el('div', { class: 'prop-meta' }, col('Prepared for', P.pfor), col('Project', P.project), el('div', {}, el('b', { text: 'Date' }), el('span', { text: S.date ? dayEn(S.date) : '' }), el('b', { text: 'Prepared by' }), el('span', { text: P.pby || b.ownerName || '' }))),
+        P.intro ? el('p', { text: 'Dear ' + ((P.pfor || [])[0] || 'client') + ',' }) : null, P.intro ? el('p', { text: P.intro }) : null,
+        (P.sections || []).map(sec => el('div', { class: 'prop-sec' }, el('div', { class: 'prop-h', text: sec.area }), sec.rows.map(r => el('div', { class: 'prop-r' }, el('span', { text: r.t }), r.amt ? el('b', { text: r.amt }) : null)))),
+        (P.schedule || []).length ? el('div', { class: 'prop-sec' }, el('div', { class: 'prop-h', text: 'Project Schedule' }), P.schedule.map(x => el('div', { class: 'prop-r' }, el('span', { text: x })))) : null,
+        (S.lines || []).length ? el('div', { class: 'tot', style: 'margin:10px 0' }, S.lines.map(([a, v]) => el('div', {}, el('span', { text: a }), el('span', { text: v })))) : null,
+        el('div', { class: 'prop-total' }, el('span', { text: 'TOTAL PROJECT COST (USD)' }), el('span', { text: S.total })),
+        el('p', { style: 'margin-top:18px', text: P.closing || 'Thank you for the opportunity to work with you.' }))];
+    }
     if (S.plan && S.plan.length) {
       const t = el('table', { class: 'sched', style: 'margin-top:8px' });
       S.plan.forEach((r, i) => t.append(el('tr', {}, el('td', { text: (i + 1) + '.' }), el('td', {}, el('b', { text: r.label }), r.when ? el('small', { text: r.when }) : null), el('td', { class: 'n', style: 'color:#44536B', text: r.pct != null ? r.pct + '%' : '' }), el('td', { class: 'n' }, el('b', { text: r.amount })))));
