@@ -1494,7 +1494,7 @@ async function boot(){
         obOverlay(c, next);
         if (c==='views' && S.loaded.views) for (const [id,v] of Object.entries(next)){ const o = S.views[id] || {}; if ((v.count||0) > (o.count||0) || (v.payClicks||0) > (o.payClicks||0)){ const d = S[v.coll]?.[id]; if (d) toast(`${clientName(d.clientId)||'The client'} ${(v.payClicks||0) > (o.payClicks||0) ? 'opened the payment page for' : 'viewed'} ${v.coll==='invoices'?'invoice':'estimate'} ${d.number}`); } }
         S[c] = next; S.loaded[c] = !snap.metadata.fromCache || S.loaded[c]; if (c==='estimates') setTimeout(watchReplies, 0); if (c==='estimates' || c==='invoices' || c==='clients') checkApprovals();
-        if (!snap.metadata.fromCache){ S.live = true; clearTimeout(loadTimer); obStatus(); $('#banner').innerHTML=''; if (COLL.every(k=>S.loaded[k])) setTimeout(draftOffer, 600); if (S.remindFromLink && S.loaded.invoices && S.loaded.clients){ S.remindFromLink = false; setTimeout(remindersModal, 400); } }
+        if (!snap.metadata.fromCache){ S.live = true; clearTimeout(loadTimer); obStatus(); $('#banner').innerHTML=''; if (COLL.every(k=>S.loaded[k])){ setTimeout(draftOffer, 600); setTimeout(rollMonths, 900); } if (S.remindFromLink && S.loaded.invoices && S.loaded.clients){ S.remindFromLink = false; setTimeout(remindersModal, 400); } }
         renderView();
       }, e => { setDb('off','Data error'); clearTimeout(loadTimer); $('#banner').innerHTML = `<div class="banner">Could not load the data (${esc(e.code)}). Reload the page.</div>`; });
     }
@@ -1671,6 +1671,14 @@ function vProjSummary(){
 }
 
 /* ---------- Projects board ---------- */
+// When a new month starts, its column appears by itself and every project still in progress moves into it.
+function rollMonths(){
+  const cm = curMonth(); if (rollMonths.done === cm || !S.loaded.projects) return; rollMonths.done = cm;
+  const moved = list('projects').filter(p => !p.archived && p.status !== 'Completado' && p.month && p.month < cm);
+  moved.forEach(p => { p.carriedFrom = p.carriedFrom || p.month; p.month = cm; persist('projects', p, true); });
+  if (moved.length){ S.boardStart = ''; renderView(); toast(`${moved.length} project${moved.length===1?'':'s'} still in progress moved to ${monthLabel(cm)}.`); }
+}
+setInterval(() => { if (S.live) rollMonths(); }, 3600000);
 function defaultBoardStart(){
   const ms = list('projects').map(p=>p.month).filter(Boolean).sort();
   const cm = curMonth();
@@ -1715,7 +1723,7 @@ function card(p){
   const c = pc(p);
   return `<article class="pcard" draggable="true" data-id="${p.id}" data-open="projects:${p.id}" tabindex="0">
     <div class="row" style="align-items:flex-start"><h4>${p.num?`<span class="muted num" style="font-weight:600">${pnum(p)}</span> `:''}${esc(p.name||'Untitled')}</h4>${statusPill(p.status,P_STATUS)}</div>
-    <div class="meta">${esc([clientName(p.clientId)||p.owner, p.type, p.location].filter(Boolean).join(' · ')||'No details')}${p.end?` · ends ${fdate(p.end)}`:''}</div>
+    <div class="meta">${esc([clientName(p.clientId)||p.owner, p.type, p.location].filter(Boolean).join(' · ')||'No details')}${p.end?` · ends ${fdate(p.end)}`:''}${p.carriedFrom && p.carriedFrom!==p.month?` · carried over from ${esc(monthLabel(p.carriedFrom))}`:''}</div>
     <div class="row"><div class="prog" style="flex:1"><i style="width:${c.progress*100}%"></i></div><span class="muted" style="font-size:11px">${pct(c.progress)}</span></div>
     <div class="figs"><div><span>Price</span><b>${c.price?fmt(c.price):'—'}</b></div><div><span>Collected</span><b>${c.price?pct(c.pctCobrado):fmt(c.cobrado)}</b></div><div><span>Profit</span><b>${fmt(c.ganancia)}</b></div></div>
     <label class="mover" data-stop><span class="label">Move to</span><select class="in plain" data-move="${p.id}">${monthOptions(p.month)}</select></label>
