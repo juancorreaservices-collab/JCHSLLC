@@ -1439,6 +1439,10 @@ function persist(coll, obj, immediate){
   if (S.doc && S.doc.mode==='edit' && obj === S.doc.draft){ S.doc.dirty = true; draftTouch(); return; }
   if (coll==='items' && obj._chunk){ S.items[obj.id] = obj; persistChunk(obj._chunk); return; }
   S[coll][obj.id] = obj;
+  // A project archives itself the moment its balance due reaches zero (once; restoring it by hand is respected).
+  if (coll==='projects'){ const c = pc(obj), paid = c.price > 0 && c.falta <= 0.005;
+    if (paid && !obj.paidOff){ obj.paidOff = '1'; if (!obj.archived){ obj.archived = '1'; obj.archivedAt = new Date().toISOString(); obj.status = 'Completado'; setTimeout(()=>{ toast(`${obj.name} is paid in full and was archived. Find it under Projects → Archived.`); try { renderView(); } catch(_){} }, 2800); } }
+    else if (!paid && obj.paidOff) obj.paidOff = ''; }
   const { id, ...body } = obj;
   body.updatedAt = new Date().toISOString();
   const key = coll+'/'+obj.id;
